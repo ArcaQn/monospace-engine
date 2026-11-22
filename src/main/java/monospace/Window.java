@@ -5,6 +5,7 @@ import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.*;
 import org.lwjgl.system.*;
 
+import java.io.IOException;
 import java.nio.*;
 
 import static org.lwjgl.glfw.Callbacks.*;
@@ -21,7 +22,10 @@ public class Window {
     // Наш треугольник
     private Mesh mesh;
 
-    public void run() {
+    // Создаём объект на основе Shader
+    private Shader shader;
+
+    public void run() throws IOException {
         System.out.println("Hello LWJGL " + Version.getVersion() + "!");
 
         init();
@@ -29,7 +33,7 @@ public class Window {
         cleanup();
     }
 
-    private void init() {
+    private void init() throws IOException {
         GLFWErrorCallback.createPrint(System.err).set();
 
         if ( !glfwInit() )
@@ -79,6 +83,8 @@ public class Window {
 
         glfwShowWindow(window);
 
+        shader = new Shader();
+
         System.out.println("OpenGL: " + glGetString(GL_VERSION));
         System.out.println("Видеокарта: " + glGetString(GL_RENDERER));
 
@@ -99,7 +105,9 @@ public class Window {
         while ( !glfwWindowShouldClose(window) ) {
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
+            shader.bind();
             mesh.draw();
+            shader.unbind();
 
             glfwSwapBuffers(window);
             glfwPollEvents();
@@ -108,6 +116,7 @@ public class Window {
 
     private void cleanup() {
         // Сначала объекты OpenGL, пока контекст ещё жив
+        shader.cleanup();
         mesh.destroy();
 
         glfwFreeCallbacks(window);

@@ -1,0 +1,90 @@
+package monospace;
+
+import java.io.IOException;
+
+import static org.lwjgl.opengl.GL20.*;
+
+public class Shader {
+    private final String vertexSource;
+    private final String fragmentSource;
+
+    private final int vertexShader;
+    private final int fragmentShader;
+    private final int shaderProgram;
+
+    public Shader() throws IOException {
+        vertexSource = readShader("/shaders/basic.vert");
+        fragmentSource = readShader("/shaders/basic.frag");
+
+        vertexShader = glCreateShader(GL_VERTEX_SHADER);
+        fragmentShader = glCreateShader(GL_FRAGMENT_SHADER);
+
+        shaderProgram = glCreateProgram();
+
+        compileProgram();
+    }
+
+    private void compileProgram() {
+        // Vertex Shader
+        glShaderSource(vertexShader, vertexSource);
+        glCompileShader(vertexShader);
+        checkCompile(vertexShader);
+
+        // Fragment Shader
+        glShaderSource(fragmentShader, fragmentSource);
+        glCompileShader(fragmentShader);
+        checkCompile(fragmentShader);
+
+        // Shader Program
+        glAttachShader(shaderProgram, vertexShader);
+        glAttachShader(shaderProgram, fragmentShader);
+        glLinkProgram(shaderProgram);
+        checkLink(shaderProgram);
+
+        glDetachShader(shaderProgram, vertexShader);
+        glDetachShader(shaderProgram, fragmentShader);
+
+        glDeleteShader(vertexShader);
+        glDeleteShader(fragmentShader);
+
+        System.out.println("The shader has been successfully loaded!");
+    }
+
+    public void bind() {
+        glUseProgram(shaderProgram);
+    }
+
+    public void unbind() {
+        glUseProgram(0);
+    }
+
+    public void cleanup() {
+        glDeleteProgram(shaderProgram);
+    }
+
+    private void checkCompile(int shader) {
+        if (glGetShaderi(shader, GL_COMPILE_STATUS) == GL_FALSE) {
+            throw new RuntimeException(
+                    glGetShaderInfoLog(shader)
+            );
+        }
+    }
+    private void checkLink(int program) {
+        if (glGetProgrami(program, GL_LINK_STATUS) == GL_FALSE) {
+            throw new RuntimeException(
+                    glGetProgramInfoLog(program)
+            );
+        }
+    }
+
+    private String readShader(String path) throws IOException {
+        try (var stream = getClass().getResourceAsStream(path)) {
+            if (stream == null) {
+                throw new IOException("Shader not found: " + path);
+            }
+
+            return new String(stream.readAllBytes(),
+                    java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
+}
