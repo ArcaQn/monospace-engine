@@ -30,7 +30,8 @@ public class Camera {
     private static final float MAX_PITCH = (float) Math.toRadians(89.0);
 
     // Сколько радиан поворота даёт один пиксель движения мыши.
-    private static final float MOUSE_SENSITIVITY = 0.005f;
+    private static final float ORBIT_SENSITIVITY = 0.005f; // облёт с ЛКМ
+    private static final float LOOK_SENSITIVITY  = 0.003f; // обзор в FPS
     // Множитель приближения на один «щелчок» колеса.
     private static final float ZOOM_SENSITIVITY = 0.15f;
 
@@ -85,7 +86,7 @@ public class Camera {
         if (mode != Mode.ORBIT)
             return;
 
-        rotate(deltaX, deltaY);
+        rotate(deltaX, deltaY, ORBIT_SENSITIVITY);
     }
 
     // Обзор мышью в режиме от первого лица: курсор захвачен, кнопку держать не нужно.
@@ -93,15 +94,15 @@ public class Camera {
         if (mode != Mode.FIRST_PERSON)
             return;
 
-        rotate(deltaX, deltaY);
+        rotate(deltaX, deltaY, LOOK_SENSITIVITY);
     }
 
-    private void rotate(double deltaX, double deltaY) {
+    private void rotate(double deltaX, double deltaY, float sensitivity) {
         // И в облёте, и в полёте мышь вправо поворачивает взгляд вправо,
         // поэтому знаки общие: yaw уменьшается.
-        yaw -= (float) deltaX * MOUSE_SENSITIVITY;
+        yaw -= (float) deltaX * sensitivity;
         // Курсор вниз: в ORBIT камера поднимается, в FIRST_PERSON взгляд опускается.
-        pitch += (float) deltaY * MOUSE_SENSITIVITY;
+        pitch += (float) deltaY * sensitivity;
         pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch));
 
         updateViewMatrix();
