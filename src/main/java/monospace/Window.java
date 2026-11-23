@@ -37,6 +37,9 @@ public class Window {
     private double lastMouseX;
     private double lastMouseY;
 
+    // Состояние клавиш: true — зажата. Индекс — код клавиши GLFW.
+    private final boolean[] keys = new boolean[GLFW_KEY_LAST + 1];
+
     public void run() throws IOException {
         System.out.println("Hello LWJGL " + Version.getVersion() + "!");
 
@@ -63,9 +66,23 @@ public class Window {
             throw new RuntimeException("Failed to create the GLFW window");
 
         glfwSetKeyCallback(
-                window, (window, key, scancode, action, mods) -> {
+                window, (win, key, scancode, action, mods) -> {
                     if ( key == GLFW_KEY_ESCAPE && action == GLFW_RELEASE )
-                        glfwSetWindowShouldClose(window, true);
+                        glfwSetWindowShouldClose(win, true);
+
+                    // F1 — однократное событие: повтор (GLFW_REPEAT) режим не переключает.
+                    if ( key == GLFW_KEY_F1 && action == GLFW_PRESS )
+                        camera.toggleMode();
+
+                    // Остальные клавиши храним как состояние: движение считается
+                    // в каждом кадре с учётом deltaTime.
+                    if ( key < 0 || key > GLFW_KEY_LAST )
+                        return;
+
+                    if ( action == GLFW_PRESS )
+                        keys[key] = true;
+                    else if ( action == GLFW_RELEASE )
+                        keys[key] = false;
                 });
 
         try ( MemoryStack stack = stackPush() ) {
@@ -165,7 +182,25 @@ public class Window {
     private void loop() {
         glClearColor(0.067f, 0.067f, 0.106f, 1.0f);
 
+        double previousTime = glfwGetTime();
+
         while ( !glfwWindowShouldClose(window) ) {
+            // deltaTime — секунды с прошлого кадра. Ограничение сверху не даёт камере
+            // «телепортироваться» после паузы или перетаскивания окна.
+            double now = glfwGetTime();
+            float deltaTime = (float) ( now - previousTime );
+            previousTime = now;
+            deltaTime = Math.min(deltaTime, 0.1f);
+
+            // Какие клавиши зажаты: -1, 0 или 1 на каждую ось движения
+            float turn = pressed(GLFW_KEY_Q) - pressed(GLFW_KEY_E);
+            float forward = pressed(GLFW_KEY_W) - pressed(GLFW_KEY_S);
+            float strafe = pressed(GLFW_KEY_D) - pressed(GLFW_KEY_A);
+            float vertical = pressed(GLFW_KEY_SPACE)
+                    - Math.max(pressed(GLFW_KEY_LEFT_SHIFT), pressed(GLFW_KEY_RIGHT_SHIFT));
+
+            camera.update(deltaTime, turn, forward, strafe, vertical);
+
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
             shader.bind();
@@ -179,6 +214,11 @@ public class Window {
             glfwSwapBuffers(window);
             glfwPollEvents();
         }
+    }
+
+    // 1, если клавиша зажата, иначе 0.
+    private int pressed(int key) {
+        return keys[key] ? 1 : 0;
     }
 
     private void cleanup() {

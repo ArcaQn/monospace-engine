@@ -5,10 +5,17 @@ import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 
 /**
- * Орбитальная камера: смотрит на точку {@code target} (центр куба) и вращается вокруг неё.
+ * Камера с двумя режимами:
+ * ORBIT — режим редактирования: облёт вокруг точки target (мышь, колесо, клавиши);
+ * FIRST_PERSON — свободный полёт: камера летит туда, куда смотрит (только клавиши).
  * Матрицы пересчитываются только при изменении параметров и хранятся готовыми.
  */
 public class Camera {
+
+    public enum Mode {
+        ORBIT,        // режим редактирования
+        FIRST_PERSON  // режим от первого лица
+    }
 
     // Вертикальный угол обзора 60° — привычная «человеческая» перспектива.
     private static final float FIELD_OF_VIEW = (float) Math.toRadians(60.0);
@@ -27,13 +34,29 @@ public class Camera {
     // Множитель приближения на один «щелчок» колеса.
     private static final float ZOOM_SENSITIVITY = 0.15f;
 
+    // Скорости заданы в единицах в секунду и градусах в секунду: движение
+    // умножается на deltaTime, поэтому от частоты кадров не зависит.
+    private static final float MOVE_SPEED = 3.0f;
+    private static final float TURN_SPEED = (float) Math.toRadians(90.0);
+
+    // Точка, вокруг которой вращается камера в режиме ORBIT. Клавиши двигают её
+    // вместе с камерой, поэтому облёт работает и после перелёта.
     private final Vector3f target = new Vector3f(0.0f, 0.0f, 0.0f);
+    // Мировая позиция камеры: в ORBIT считается из target, в FIRST_PERSON — свободная.
     private final Vector3f position = new Vector3f();
     private final Vector3f up = new Vector3f(0.0f, 1.0f, 0.0f);
+
+    // Направления взгляда и «вправо» — пересчитываются из yaw/pitch.
+    private final Vector3f lookDirection = new Vector3f();
+    private final Vector3f rightDirection = new Vector3f();
+    // Временные векторы, чтобы не создавать объекты в каждом кадре.
+    private final Vector3f moveDelta = new Vector3f();
+    private final Vector3f viewTarget = new Vector3f();
 
     private final Matrix4f viewMatrix = new Matrix4f();
     private final Matrix4f projectionMatrix = new Matrix4f();
 
+    private Mode mode = Mode.ORBIT;
     private float yaw = 0.0f;                            // поворот вокруг вертикальной оси
     private float pitch = (float) Math.toRadians(20.0);  // наклон над горизонтом
     private float distance = 3.0f;                       // расстояние до центра
@@ -58,6 +81,10 @@ public class Camera {
 
     // Смещение мыши в пикселях с зажатой ЛКМ.
     public void orbit(double deltaX, double deltaY) {
+        // В режиме полёта мышь не управляет облётом: редакторские элементы отключены.
+        if (mode != Mode.ORBIT)
+            return;
+
         // «Хватаем» объект мышью: он вращается вслед за курсором, поэтому
         // камера облетает его в противоположную сторону.
         yaw -= (float) deltaX * MOUSE_SENSITIVITY;
@@ -70,8 +97,48 @@ public class Camera {
 
     // Прокрутка колеса: положительное значение — приближение.
     public void zoom(double scrollY) {
+        // В режиме полёта расстояние облёта не используется.
+        if (mode != Mode.ORBIT)
+            return;
+
         distance *= (float) Math.exp(-scrollY * ZOOM_SENSITIVITY);
         distance = Math.max(MIN_DISTANCE, Math.min(MAX_DISTANCE, distance));
+
+        updateViewMatrix();
+    }
+
+    // F1: переключение режима. Позиция камеры сохраняется, чтобы картинка не прыгнула.
+    public void toggleMode() {
+        if (mode == Mode.ORBIT) {
+            // position уже указывает на камеру облёта — с этой точки продолжаем полёт.
+            mode = Mode.FIRST_PERSON;
+        } else {
+            // Возвращаемся к облёту вокруг target с текущими yaw/pitch/distance.
+            mode = Mode.ORBIT;
+            updateViewMatrix();
+        }
+    }
+
+    /**
+     * Двигает камеру за один кадр. turn/forward/strafe/vertical — -1, 0 или 1
+     * (какие клавиши зажаты), deltaTime — секунды с прошлого кадра.
+     */
+    public void update(float deltaTime, float turn, float forward, float strafe, float vertical) {
+        // Поворот: угловая скорость × время, поэтому не зависит от FPS.
+        yaw += turn * TURN_SPEED * deltaTime;
+        updateDirections();
+
+        // Перемещение: скорость × время. W/S — вдоль взгляда (с учётом pitch),
+        // A/D — вбок по горизонтали, Space/Shift — строго по мировой оси Y.
+        moveDelta.set(lookDirection).mul(forward)
+                .fma(strafe, rightDirection)
+                .fma(vertical, up)
+                .mul(MOVE_SPEED * deltaTime);
+
+        if (mode == Mode.ORBIT)
+            target.add(moveDelta);   // камера летит вместе с точкой облёта
+        else
+            position.add(moveDelta);
 
         updateViewMatrix();
     }
@@ -85,15 +152,36 @@ public class Camera {
     }
 
     private void updateViewMatrix() {
-        // Сферические координаты вокруг target: yaw — азимут, pitch — высота над горизонтом.
-        position.set(
-                target.x + distance * (float) (Math.cos(pitch) * Math.sin(yaw)),
-                target.y + distance * (float) Math.sin(pitch),
-                target.z + distance * (float) (Math.cos(pitch) * Math.cos(yaw))
-        );
+        updateDirections();
+
+        if (mode == Mode.ORBIT) {
+            // Сферические координаты вокруг target: yaw — азимут, pitch — высота над горизонтом.
+            position.set(
+                    target.x + distance * (float) (Math.cos(pitch) * Math.sin(yaw)),
+                    target.y + distance * (float) Math.sin(pitch),
+                    target.z + distance * (float) (Math.cos(pitch) * Math.cos(yaw))
+            );
+            viewTarget.set(target);
+        } else {
+            // В свободном полёте смотрим из position вдоль lookDirection.
+            viewTarget.set(position).add(lookDirection);
+        }
 
         // lookAt строит view-матрицу: переносит мир в систему координат камеры.
-        viewMatrix.identity().lookAt(position, target, up);
+        viewMatrix.identity().lookAt(position, viewTarget, up);
+    }
+
+    private void updateDirections() {
+        // yaw — поворот вокруг Y; pitch в ORBIT поднимает камеру, а в FIRST_PERSON
+        // опускает взгляд. Формула одна, поэтому при переключении вид не прыгает.
+        float cosPitch = (float) Math.cos(pitch);
+        float sinPitch = (float) Math.sin(pitch);
+        float sinYaw = (float) Math.sin(yaw);
+        float cosYaw = (float) Math.cos(yaw);
+
+        lookDirection.set(-sinYaw * cosPitch, -sinPitch, -cosYaw * cosPitch);
+        // «Вправо» — горизонтальное направление, перпендикулярное взгляду.
+        rightDirection.set(cosYaw, 0.0f, -sinYaw);
     }
 
     private void updateProjectionMatrix() {
