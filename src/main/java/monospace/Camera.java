@@ -85,10 +85,22 @@ public class Camera {
         if (mode != Mode.ORBIT)
             return;
 
-        // «Хватаем» объект мышью: он вращается вслед за курсором, поэтому
-        // камера облетает его в противоположную сторону.
+        rotate(deltaX, deltaY);
+    }
+
+    // Обзор мышью в режиме от первого лица: курсор захвачен, кнопку держать не нужно.
+    public void look(double deltaX, double deltaY) {
+        if (mode != Mode.FIRST_PERSON)
+            return;
+
+        rotate(deltaX, deltaY);
+    }
+
+    private void rotate(double deltaX, double deltaY) {
+        // И в облёте, и в полёте мышь вправо поворачивает взгляд вправо,
+        // поэтому знаки общие: yaw уменьшается.
         yaw -= (float) deltaX * MOUSE_SENSITIVITY;
-        // Курсор вниз даёт положительный deltaY — камера при этом поднимается.
+        // Курсор вниз: в ORBIT камера поднимается, в FIRST_PERSON взгляд опускается.
         pitch += (float) deltaY * MOUSE_SENSITIVITY;
         pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch));
 
@@ -117,6 +129,10 @@ public class Camera {
             mode = Mode.ORBIT;
             updateViewMatrix();
         }
+    }
+
+    public Mode mode() {
+        return mode;
     }
 
     /**

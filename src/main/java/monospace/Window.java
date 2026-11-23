@@ -71,8 +71,10 @@ public class Window {
                         glfwSetWindowShouldClose(win, true);
 
                     // F1 — однократное событие: повтор (GLFW_REPEAT) режим не переключает.
-                    if ( key == GLFW_KEY_F1 && action == GLFW_PRESS )
+                    if ( key == GLFW_KEY_F1 && action == GLFW_PRESS ) {
                         camera.toggleMode();
+                        applyCursorMode();
+                    }
 
                     // Остальные клавиши храним как состояние: движение считается
                     // в каждом кадре с учётом deltaTime.
@@ -137,8 +139,16 @@ public class Window {
             }
         });
 
-        // Движение мыши: отдаём камере смещение в пикселях
+        // Движение мыши: в полёте — обзор, в редакторе — облёт с зажатой ЛКМ
         glfwSetCursorPosCallback(window, (win, xPos, yPos) -> {
+            if ( camera.mode() == Camera.Mode.FIRST_PERSON ) {
+                // Курсор в этом режиме захвачен, кнопку держать не нужно.
+                camera.look(xPos - lastMouseX, yPos - lastMouseY);
+                lastMouseX = xPos;
+                lastMouseY = yPos;
+                return;
+            }
+
             if ( !dragging )
                 return;
 
@@ -219,6 +229,27 @@ public class Window {
     // 1, если клавиша зажата, иначе 0.
     private int pressed(int key) {
         return keys[key] ? 1 : 0;
+    }
+
+    // В полёте прячем и захватываем курсор, в редакторе возвращаем обычную стрелку.
+    private void applyCursorMode() {
+        boolean firstPerson = camera.mode() == Camera.Mode.FIRST_PERSON;
+
+        glfwSetInputMode(window, GLFW_CURSOR,
+                firstPerson ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+
+        // Новая точка отсчёта для смещения мыши: иначе после переключения
+        // курсор «прыгает» и камера дёргается.
+        try ( MemoryStack stack = stackPush() ) {
+            DoubleBuffer pX = stack.mallocDouble(1);
+            DoubleBuffer pY = stack.mallocDouble(1);
+            glfwGetCursorPos(window, pX, pY);
+            lastMouseX = pX.get(0);
+            lastMouseY = pY.get(0);
+        }
+
+        // Облёт мышью в редакторе начинается только с новой зажатой ЛКМ.
+        dragging = false;
     }
 
     private void cleanup() {
