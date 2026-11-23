@@ -58,9 +58,11 @@ public class Camera {
 
     // Смещение мыши в пикселях с зажатой ЛКМ.
     public void orbit(double deltaX, double deltaY) {
-        yaw += (float) deltaX * MOUSE_SENSITIVITY;
-        // Курсор вниз даёт положительный deltaY — камера при этом опускается.
-        pitch -= (float) deltaY * MOUSE_SENSITIVITY;
+        // «Хватаем» объект мышью: он вращается вслед за курсором, поэтому
+        // камера облетает его в противоположную сторону.
+        yaw -= (float) deltaX * MOUSE_SENSITIVITY;
+        // Курсор вниз даёт положительный deltaY — камера при этом поднимается.
+        pitch += (float) deltaY * MOUSE_SENSITIVITY;
         pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch));
 
         updateViewMatrix();
