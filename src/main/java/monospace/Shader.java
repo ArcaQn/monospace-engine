@@ -1,6 +1,10 @@
 package monospace;
 
 import java.io.IOException;
+import java.nio.FloatBuffer;
+
+import org.joml.Matrix4fc;
+import org.lwjgl.system.MemoryStack;
 
 import static org.lwjgl.opengl.GL20.*;
 
@@ -47,7 +51,7 @@ public class Shader {
         glDeleteShader(vertexShader);
         glDeleteShader(fragmentShader);
 
-        System.out.println("The shader has been successfully loaded!");
+        System.out.println("Shader program loaded successfully!");
     }
 
     public void bind() {
@@ -56,6 +60,19 @@ public class Shader {
 
     public void unbind() {
         glUseProgram(0);
+    }
+
+    // Передаёт матрицу 4x4 в uniform-переменную шейдера. false — не транспонировать:
+    // JOML хранит матрицу по столбцам, как этого и ждёт OpenGL.
+    public void setMatrix4(String name, Matrix4fc matrix) {
+        int location = glGetUniformLocation(shaderProgram, name);
+
+        // Буфер во временной памяти стека — не создаём мусор для сборщика на каждый кадр.
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            FloatBuffer buffer = stack.mallocFloat(16);
+            matrix.get(buffer);
+            glUniformMatrix4fv(location, false, buffer);
+        }
     }
 
     public void cleanup() {

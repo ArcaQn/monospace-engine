@@ -1,5 +1,6 @@
 package monospace;
 
+import org.joml.Matrix4f;
 import org.lwjgl.*;
 import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.*;
@@ -24,6 +25,17 @@ public class Window {
 
     // Создаём объект на основе Shader
     private Shader shader;
+
+    // Орбитальная камера вокруг центра мира (0, 0, 0)
+    private Camera camera;
+
+    // Модельная матрица: куб стоит в центре мира, поэтому она единичная
+    private final Matrix4f modelMatrix = new Matrix4f();
+
+    // Состояние перетаскивания мышью: вращаем камеру только с зажатой ЛКМ
+    private boolean dragging;
+    private double lastMouseX;
+    private double lastMouseY;
 
     public void run() throws IOException {
         System.out.println("Hello LWJGL " + Version.getVersion() + "!");
@@ -56,9 +68,6 @@ public class Window {
                         glfwSetWindowShouldClose(window, true);
                 });
 
-        // При изменении размера окна обновлять область рисования
-        glfwSetFramebufferSizeCallback(window, (win, w, h) -> glViewport(0, 0, w, h));
-
         try ( MemoryStack stack = stackPush() ) {
             IntBuffer pWidth = stack.mallocInt(1);
             IntBuffer pHeight = stack.mallocInt(1);
@@ -80,6 +89,60 @@ public class Window {
         GL.createCapabilities();
         // Включить вертикальную синхронизацию
         glfwSwapInterval(1);
+
+        // Камера создаётся после контекста, но до первого кадра
+        camera = new Camera();
+
+        // При изменении размера окна обновлять область рисования и пропорции камеры.
+        // Берём framebuffer, а не размер окна: при масштабировании DPI они различаются.
+        glfwSetFramebufferSizeCallback(window, (win, width, height) -> {
+            glViewport(0, 0, width, height);
+            camera.setAspect(width, height);
+        });
+
+        // ЛКМ зажата — вращаем камеру, отпущена — перестаём
+        glfwSetMouseButtonCallback(window, (win, button, action, mods) -> {
+            if ( button != GLFW_MOUSE_BUTTON_LEFT )
+                return;
+
+            if ( action == GLFW_PRESS ) {
+                dragging = true;
+                // Запоминаем точку, от которой будем считать смещение мыши
+                try ( MemoryStack stack = stackPush() ) {
+                    DoubleBuffer pX = stack.mallocDouble(1);
+                    DoubleBuffer pY = stack.mallocDouble(1);
+                    glfwGetCursorPos(win, pX, pY);
+                    lastMouseX = pX.get(0);
+                    lastMouseY = pY.get(0);
+                }
+            } else if ( action == GLFW_RELEASE ) {
+                dragging = false;
+            }
+        });
+
+        // Движение мыши: отдаём камере смещение в пикселях
+        glfwSetCursorPosCallback(window, (win, xPos, yPos) -> {
+            if ( !dragging )
+                return;
+
+            camera.orbit(xPos - lastMouseX, yPos - lastMouseY);
+            lastMouseX = xPos;
+            lastMouseY = yPos;
+        });
+
+        // Колесо мыши приближает и отдаляет камеру
+        glfwSetScrollCallback(window, (win, xOffset, yOffset) -> camera.zoom(yOffset));
+
+        // Начальный viewport и aspect: без этого драйвер сам решает, куда рисовать,
+        // и картинка при старте может быть растянута.
+        try ( MemoryStack stack = stackPush() ) {
+            IntBuffer fbWidth = stack.mallocInt(1);
+            IntBuffer fbHeight = stack.mallocInt(1);
+            glfwGetFramebufferSize(window, fbWidth, fbHeight);
+
+            glViewport(0, 0, fbWidth.get(0), fbHeight.get(0));
+            camera.setAspect(fbWidth.get(0), fbHeight.get(0));
+        }
 
         glfwShowWindow(window);
 
@@ -106,6 +169,10 @@ public class Window {
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
             shader.bind();
+            // Model/View/Projection передаём как uniform: шейдер сам умножает их на вершину
+            shader.setMatrix4("uModel", modelMatrix);
+            shader.setMatrix4("uView", camera.viewMatrix());
+            shader.setMatrix4("uProjection", camera.projectionMatrix());
             mesh.draw();
             shader.unbind();
 
