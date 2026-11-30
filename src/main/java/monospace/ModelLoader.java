@@ -17,6 +17,7 @@ import java.nio.IntBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.List;
 
 import static org.lwjgl.assimp.Assimp.aiGetErrorString;
 import static org.lwjgl.assimp.Assimp.aiGetMaterialColor;
@@ -45,7 +46,18 @@ public class ModelLoader {
     private static final int FLAGS =
             aiProcess_Triangulate | aiProcess_FlipUVs | aiProcess_JoinIdenticalVertices | aiProcess_GenSmoothNormals;
 
+    // Расширения файлов, которые Assimp умеет импортировать.
+    private static final List<String> SUPPORTED_EXTENSIONS =
+            List.of(".glb", ".gltf", ".obj", ".fbx", ".dae", ".stl", ".ply", ".3ds", ".blend");
+
     private ModelLoader() {
+    }
+
+    // Проверяет по расширению, может ли загрузчик прочитать этот файл.
+    public static boolean isSupported(Path file) {
+        String name = file.getFileName().toString();
+        int dot = name.lastIndexOf('.');
+        return dot >= 0 && SUPPORTED_EXTENSIONS.contains(name.substring(dot).toLowerCase());
     }
 
     public static Model load(String path) {

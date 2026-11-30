@@ -8,6 +8,8 @@ import org.lwjgl.system.*;
 import java.io.IOException;
 import java.nio.*;
 import java.nio.file.*;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.lwjgl.glfw.Callbacks.*;
 import static org.lwjgl.glfw.GLFW.*;
@@ -40,6 +42,9 @@ public class Window {
     // Режим проверки: с -Dmonospace.smoke=true окно закрывается само через ~120 кадров,
     // чтобы запуск по таймауту не зависал навсегда. Не меняет поведение без этого параметра.
     private final boolean smokeTest = Boolean.getBoolean("monospace.smoke");
+
+    // Зазор между моделями в ряду (в мировых единицах).
+    private static final float MODEL_GAP = 2.0f;
 
     public void run() throws IOException {
         System.out.println("Hello LWJGL " + Version.getVersion() + "!");
@@ -185,27 +190,20 @@ public class Window {
         buildScene();
     }
 
-    // Собирает тестовую сцену: загруженную модель (или процедурный куб)
-    // плюс светящийся объект для демонстрации излучения.
+    // Собирает сцену: подхватывает все модели из папки models/ и раскладывает их
+    // в ряд, плюс светящийся объект для демонстрации излучения.
     private void buildScene() {
-        String modelPath = System.getProperty("monospace.model", "models/cube.obj");
+        List<LoadedModel> models = loadAllModels(findModelFiles());
 
-        if (Files.exists(Paths.get(modelPath))) {
-            // Загружаем модель и превращаем каждую её сетку в отдельный объект сцены.
-            Model model = ModelLoader.load(modelPath);
-            for (int i = 0; i < model.meshes.size(); i++) {
-                GameObject object = new GameObject("model_" + i);
-                object.setMesh(new Mesh(model.meshes.get(i)));
-                object.setMaterial(model.materials.get(model.meshMaterialIndices.get(i)));
-                scene.add(object);
-            }
-        } else {
-            // Файла модели нет — показываем процедурный куб с шахматной текстурой,
+        if (models.isEmpty()) {
+            // Моделей нет или ни одна не загрузилась — показываем процедурный куб,
             // чтобы программа работала и без внешних файлов.
             GameObject cube = new GameObject("cube");
             cube.setMesh(new Mesh(cubeMeshData()));
             cube.setMaterial(new Material().setTexture(checkerTexture()));
             scene.add(cube);
+        } else {
+            layoutModels(models);
         }
 
         // Светящийся объект над центром: демонстрация того, что любой объект
@@ -217,6 +215,86 @@ public class Window {
                 .setEmissive(1.0f, 0.1f, 0.05f, 1.5f));
         emissive.transform().setPosition(0.0f, 2.5f, 0.0f).setScale(0.4f, 0.4f, 0.4f);
         scene.add(emissive);
+    }
+
+    // Находит поддерживаемые файлы моделей в папке models/ (отсортированы по имени).
+    private List<Path> findModelFiles() {
+        Path dir = Paths.get("models");
+        if (!Files.isDirectory(dir)) {
+            return List.of();
+        }
+        try (var files = Files.list(dir)) {
+            return files
+                    .filter(Files::isRegularFile)
+                    .filter(ModelLoader::isSupported)
+                    .sorted()
+                    .toList();
+        } catch (IOException e) {
+            System.err.println("Failed to scan models directory: " + e.getMessage());
+            return List.of();
+        }
+    }
+
+    // Загружает модели; те, что не удалось прочитать, пропускает с сообщением.
+    private List<LoadedModel> loadAllModels(List<Path> files) {
+        List<LoadedModel> loaded = new ArrayList<>();
+        for (Path file : files) {
+            try {
+                loaded.add(new LoadedModel(file.getFileName().toString(), ModelLoader.load(file.toString())));
+            } catch (Exception e) {
+                System.err.println("Skipping model " + file.getFileName() + ": " + e.getMessage());
+            }
+        }
+        return loaded;
+    }
+
+    // Раскладывает модели в ряд по оси X с зазором, центрируя весь ряд в начале координат.
+    private void layoutModels(List<LoadedModel> models) {
+        float totalWidth = 0f;
+        for (LoadedModel m : models) {
+            totalWidth += widthOf(m.model()) + MODEL_GAP;
+        }
+        totalWidth -= MODEL_GAP;
+
+        float cursor = -totalWidth / 2f;
+        for (LoadedModel m : models) {
+            float[] bounds = boundsX(m.model());
+            float offset = cursor - bounds[0]; // левый край модели ставим на cursor
+            addModelToScene(m, offset);
+            cursor += (bounds[1] - bounds[0]) + MODEL_GAP;
+        }
+    }
+
+    // Создаёт объекты сцены для всех сеток одной модели на заданном смещении по X.
+    private void addModelToScene(LoadedModel loaded, float xOffset) {
+        Model model = loaded.model();
+        for (int i = 0; i < model.meshes.size(); i++) {
+            GameObject object = new GameObject(loaded.name() + "_" + i);
+            object.setMesh(new Mesh(model.meshes.get(i)));
+            object.setMaterial(model.materials.get(model.meshMaterialIndices.get(i)));
+            object.transform().setPosition(xOffset, 0f, 0f);
+            scene.add(object);
+        }
+    }
+
+    // Ширина модели по X (по граничным вершинам).
+    private float widthOf(Model model) {
+        float[] bounds = boundsX(model);
+        return bounds[1] - bounds[0];
+    }
+
+    // Минимальная и максимальная X-координата всех вершин модели.
+    private float[] boundsX(Model model) {
+        float min = Float.POSITIVE_INFINITY;
+        float max = Float.NEGATIVE_INFINITY;
+        for (MeshData data : model.meshes) {
+            for (int i = 0; i < data.positions.length; i += 3) {
+                float x = data.positions[i];
+                min = Math.min(min, x);
+                max = Math.max(max, x);
+            }
+        }
+        return min <= max ? new float[] {min, max} : new float[] {0f, 0f};
     }
 
     // Процедурный куб 1x1x1 с нормалями, UV и индексами (по 4 вершины на грань,
@@ -377,4 +455,7 @@ public class Window {
         glfwTerminate();
         glfwSetErrorCallback(null).free();
     }
+
+    // Модель с именем файла — для раскладки в сцене.
+    private record LoadedModel(String name, Model model) {}
 }
