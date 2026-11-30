@@ -1,5 +1,10 @@
 plugins {
     id 'java'
+    id 'application'
+}
+
+application {
+    mainClass = 'monospace.Main'
 }
 
 group = 'io.github.arcaqn'
@@ -24,10 +29,12 @@ dependencies {
     implementation "org.lwjgl:lwjgl-glfw"
     implementation "org.lwjgl:lwjgl-opengl"
     implementation "org.lwjgl:lwjgl-stb"
+    implementation "org.lwjgl:lwjgl-assimp"
     implementation "org.lwjgl:lwjgl::$lwjglNatives"
     implementation "org.lwjgl:lwjgl-glfw::$lwjglNatives"
     implementation "org.lwjgl:lwjgl-opengl::$lwjglNatives"
     implementation "org.lwjgl:lwjgl-stb::$lwjglNatives"
+    implementation "org.lwjgl:lwjgl-assimp::$lwjglNatives"
     implementation "org.joml:joml:${jomlVersion}"
 
 }
