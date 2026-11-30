@@ -1,6 +1,7 @@
 .gradle
 .lwjgl/
 build/
+hs_err_pid*.log
 !gradle/wrapper/gradle-wrapper.jar
 !**/src/main/**/build/
 !**/src/test/**/build/

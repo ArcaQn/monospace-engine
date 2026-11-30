@@ -5,6 +5,7 @@ import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.stb.STBImage;
 import org.lwjgl.system.MemoryStack;
+import org.lwjgl.system.MemoryUtil;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -35,29 +36,43 @@ public class Texture {
     // Загрузка из сжатых байтов изображения (PNG/JPG). Используется для
     // встроенных текстур GLB и для файлов, прочитанных с диска.
     public static Texture fromMemory(byte[] bytes) {
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            IntBuffer width = stack.mallocInt(1);
-            IntBuffer height = stack.mallocInt(1);
-            IntBuffer channels = stack.mallocInt(1);
+        // Вход для STB копируем в прямую (direct) память: передавать heap-буфер
+        // нативному коду нельзя — GC может сдвинуть массив и уронить драйвер.
+        ByteBuffer input = MemoryUtil.memAlloc(bytes.length);
+        input.put(bytes).flip();
+        try {
+            try (MemoryStack stack = MemoryStack.stackPush()) {
+                IntBuffer width = stack.mallocInt(1);
+                IntBuffer height = stack.mallocInt(1);
+                IntBuffer channels = stack.mallocInt(1);
 
-            // Просим 4 компонента (RGBA), чтобы не зависеть от числа каналов в файле.
-            ByteBuffer image = STBImage.stbi_load_from_memory(
-                    ByteBuffer.wrap(bytes), width, height, channels, 4);
-            if (image == null) {
-                throw new IllegalStateException("Failed to load texture: " + STBImage.stbi_failure_reason());
-            }
+                // Просим 4 компонента (RGBA), чтобы не зависеть от числа каналов в файле.
+                ByteBuffer image = STBImage.stbi_load_from_memory(input, width, height, channels, 4);
+                if (image == null) {
+                    throw new IllegalStateException("Failed to load texture: " + STBImage.stbi_failure_reason());
+                }
 
-            try {
-                return create(image, width.get(0), height.get(0));
-            } finally {
-                STBImage.stbi_image_free(image);
+                try {
+                    return create(image, width.get(0), height.get(0));
+                } finally {
+                    STBImage.stbi_image_free(image);
+                }
             }
+        } finally {
+            MemoryUtil.memFree(input);
         }
     }
 
     // Загрузка из готовых пикселей RGBA (без сжатия) — для процедурных текстур.
     public static Texture fromRgba(int width, int height, byte[] rgba) {
-        return create(ByteBuffer.wrap(rgba), width, height);
+        // Копируем пиксели в прямую (direct) память: glTexImage2D читает их нативно.
+        ByteBuffer buffer = MemoryUtil.memAlloc(rgba.length);
+        buffer.put(rgba).flip();
+        try {
+            return create(buffer, width, height);
+        } finally {
+            MemoryUtil.memFree(buffer);
+        }
     }
 
     // Загружает пиксели в видеопамять и настраивает параметры фильтрации.
