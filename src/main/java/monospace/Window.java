@@ -217,9 +217,10 @@ public class Window {
         scene.add(emissive);
     }
 
-    // Находит поддерживаемые файлы моделей в папке models/ (отсортированы по имени).
+    // Находит поддерживаемые файлы моделей в папке (по умолчанию models/,
+    // меняется через -Dmonospace.models=...), отсортированы по имени.
     private List<Path> findModelFiles() {
-        Path dir = Paths.get("models");
+        Path dir = Paths.get(System.getProperty("monospace.models", "models"));
         if (!Files.isDirectory(dir)) {
             return List.of();
         }
