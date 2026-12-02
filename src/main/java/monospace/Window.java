@@ -72,7 +72,7 @@ public class Window {
     private boolean asciiMode = Boolean.parseBoolean(System.getProperty("monospace.ascii", "true"));
     // Размер ячейки ASCII в пикселях: Z уменьшает, X увеличивает (с ограничением).
     private int cellSize = 16;
-    private static final int MIN_CELL = 16;
+    private static final int MIN_CELL = 4;
     private static final int MAX_CELL = 64;
 
     // FBO для рендера сцены в ASCII-режиме и его размер.
