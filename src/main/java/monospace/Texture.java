@@ -104,6 +104,13 @@ public class Texture {
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
     }
 
+    // Меняет фильтры текстуры (например, NEAREST для чёткого ASCII-атласа без размытия).
+    public void setFilters(int minFilter, int magFilter) {
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, minFilter);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, magFilter);
+    }
+
     public void destroy() {
         GL11.glDeleteTextures(id);
     }

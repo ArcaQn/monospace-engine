@@ -43,14 +43,22 @@ void main()
     vec2 cellCenterUv = (cell + 0.5) / cellCount;
     vec3 avg = textureLod(uScene, cellCenterUv, lod).rgb;
 
-    // По яркости выбираем символ (0 — самый «лёгкий», 9 — самый «плотный»).
     float lum = dot(avg, vec3(0.299, 0.587, 0.114));
-    int idx = int(clamp(lum, 0.0, 0.9999) * GLYPH_COUNT);
+
+    // Пустота (очень тёмный фон) — без символа, просто чёрный.
+    if (lum < 0.05) {
+        FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
+
+    // Гамма-коррекция яркости: осветляет затемнённые участки, грани становятся видны.
+    float lumBright = pow(min(lum, 1.0), 0.7);
+    int idx = int(clamp(lumBright, 0.0, 0.9999) * GLYPH_COUNT);
 
     // Глиф из атласа; alpha — маска символа.
     vec2 glyphUv = vec2((float(idx) + local.x) / GLYPH_COUNT, local.y);
     float glyph = texture(uGlyphs, glyphUv).a;
 
-    vec3 color = applyPalette(avg, uPaletteIndex);
+    vec3 color = applyPalette(pow(avg, vec3(0.7)), uPaletteIndex);
     FragColor = vec4(color * glyph, 1.0);
 }

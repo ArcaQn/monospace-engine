@@ -271,7 +271,7 @@ public class Window {
     private void buildScene() {
         // Базовое окружение: ambient и пара точечных ламп, чтобы освещение было видно.
         // Интенсивность компенсирует затухание по расстоянию (см. lit.frag).
-        scene.setAmbient(0.22f, 0.22f, 0.25f);
+        scene.setAmbient(0.30f, 0.30f, 0.34f);
         scene.add(new Light(6.0f, 8.0f, 4.0f, 1.0f, 0.98f, 0.95f, 10.0f)); // основной тёплый
         scene.add(new Light(-5.0f, 3.0f, -3.0f, 0.5f, 0.6f, 1.0f, 4.0f));   // холодная подсветка
 
@@ -446,10 +446,13 @@ public class Window {
     }
 
     private void loop() {
-        glClearColor(0.067f, 0.067f, 0.106f, 1.0f);
+        // Почти чёрный фон: в ASCII-режиме «пустота» останется без символов.
+        glClearColor(0.02f, 0.02f, 0.03f, 1.0f);
 
         double previousTime = glfwGetTime();
         int frameCount = 0;
+        double fpsTimer = 0.0;
+        int fpsFrames = 0;
 
         while ( !glfwWindowShouldClose(window) ) {
             // deltaTime — секунды с прошлого кадра. Ограничение сверху не даёт камере
@@ -472,6 +475,16 @@ public class Window {
 
             glfwSwapBuffers(window);
             glfwPollEvents();
+
+            // Счётчик FPS в заголовке окна (обновляем дважды в секунду).
+            fpsFrames++;
+            fpsTimer += deltaTime;
+            if (fpsTimer >= 0.5) {
+                int fps = (int) Math.round(fpsFrames / fpsTimer);
+                glfwSetWindowTitle(window, "Monospace | FPS: " + fps);
+                fpsFrames = 0;
+                fpsTimer = 0.0;
+            }
 
             // Автозавершение только в режиме проверки (см. поле smokeTest).
             if (smokeTest && ++frameCount >= 120) {

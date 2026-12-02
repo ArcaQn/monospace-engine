@@ -204,17 +204,19 @@ public class ModelLoader {
             posArray[i * 3 + 2] = v.z();
         }
 
-        float[] normalArray = null;
-        AIVector3D.Buffer normals = aiMesh.mNormals();
-        if (normals != null) {
-            normalArray = new float[vertexCount * 3];
-            for (int i = 0; i < vertexCount; i++) {
-                AIVector3D n = normals.get(i);
-                normalArray[i * 3] = n.x();
-                normalArray[i * 3 + 1] = n.y();
-                normalArray[i * 3 + 2] = n.z();
-            }
+        // Индексы: после триангуляции каждая грань — треугольник из трёх индексов.
+        AIFace.Buffer faces = aiMesh.mFaces();
+        int[] indices = new int[aiMesh.mNumFaces() * 3];
+        for (int f = 0; f < aiMesh.mNumFaces(); f++) {
+            IntBuffer faceIndices = faces.get(f).mIndices();
+            indices[f * 3] = faceIndices.get(0);
+            indices[f * 3 + 1] = faceIndices.get(1);
+            indices[f * 3 + 2] = faceIndices.get(2);
         }
+
+        // Сглаженные нормали считаем сами из геометрии — иначе на стыках граней
+        // получаются резкие «чёрно-яркие» перепады (фасеточная закраска).
+        float[] normalArray = computeSmoothNormals(posArray, indices);
 
         // UV: используем первый набор текстурных координат.
         float[] uvArray = null;
@@ -228,16 +230,36 @@ public class ModelLoader {
             }
         }
 
-        // Индексы: после триангуляции каждая грань — треугольник из трёх индексов.
-        AIFace.Buffer faces = aiMesh.mFaces();
-        int[] indices = new int[aiMesh.mNumFaces() * 3];
-        for (int f = 0; f < aiMesh.mNumFaces(); f++) {
-            IntBuffer faceIndices = faces.get(f).mIndices();
-            indices[f * 3] = faceIndices.get(0);
-            indices[f * 3 + 1] = faceIndices.get(1);
-            indices[f * 3 + 2] = faceIndices.get(2);
-        }
-
         return new MeshData(posArray, normalArray, uvArray, indices);
+    }
+
+    // Усредняет нормали граней по вершинам — получаются плавные (сглаженные) нормали.
+    private static float[] computeSmoothNormals(float[] positions, int[] indices) {
+        float[] normals = new float[positions.length];
+        for (int i = 0; i < indices.length; i += 3) {
+            int i0 = indices[i], i1 = indices[i + 1], i2 = indices[i + 2];
+            float ax = positions[i0 * 3], ay = positions[i0 * 3 + 1], az = positions[i0 * 3 + 2];
+            float bx = positions[i1 * 3], by = positions[i1 * 3 + 1], bz = positions[i1 * 3 + 2];
+            float cx = positions[i2 * 3], cy = positions[i2 * 3 + 1], cz = positions[i2 * 3 + 2];
+            float ux = bx - ax, uy = by - ay, uz = bz - az;
+            float vx = cx - ax, vy = cy - ay, vz = cz - az;
+            // Нормаль грани = векторное произведение рёбер (u × v).
+            float nx = uy * vz - uz * vy;
+            float ny = uz * vx - ux * vz;
+            float nz = ux * vy - uy * vx;
+            normals[i0 * 3] += nx; normals[i0 * 3 + 1] += ny; normals[i0 * 3 + 2] += nz;
+            normals[i1 * 3] += nx; normals[i1 * 3 + 1] += ny; normals[i1 * 3 + 2] += nz;
+            normals[i2 * 3] += nx; normals[i2 * 3 + 1] += ny; normals[i2 * 3 + 2] += nz;
+        }
+        for (int i = 0; i < normals.length; i += 3) {
+            float nx = normals[i], ny = normals[i + 1], nz = normals[i + 2];
+            float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+            if (len > 1e-8f) {
+                normals[i] = nx / len;
+                normals[i + 1] = ny / len;
+                normals[i + 2] = nz / len;
+            }
+        }
+        return normals;
     }
 }
