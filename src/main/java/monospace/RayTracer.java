@@ -24,7 +24,7 @@ import java.util.Map;
 public class RayTracer {
     // Трассируем один луч на блок rtScale x rtScale пикселей окна.
     // Меньше = выше разрешение (но медленнее). Меняется через -Dmonospace.rtScale=...
-    private final int rtScale = Math.max(1, Integer.parseInt(System.getProperty("monospace.rtScale", "4")));
+    private final int rtScale = Math.max(1, Integer.parseInt(System.getProperty("monospace.rtScale", "1")));
 
     private final Shader computeShader;
     private final int trianglesSsbo;
