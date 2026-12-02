@@ -1,14 +1,18 @@
 package monospace;
 
+import org.joml.Vector3f;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Сцена: хранит корневые объекты и их иерархию.
+ * Сцена: хранит корневые объекты, их иерархию и источники света.
  */
 public class Scene {
     private final List<GameObject> rootObjects = new ArrayList<>();
+    private final List<Light> lights = new ArrayList<>();
+    private final Vector3f ambient = new Vector3f(0.15f, 0.15f, 0.18f);
 
     public void add(GameObject object) {
         rootObjects.add(object);
@@ -20,6 +24,23 @@ public class Scene {
 
     public List<GameObject> rootObjects() {
         return rootObjects;
+    }
+
+    // Явные источники света (помимо светящихся объектов).
+    public List<Light> lights() {
+        return lights;
+    }
+
+    public void add(Light light) {
+        lights.add(light);
+    }
+
+    public Vector3f ambient() {
+        return ambient;
+    }
+
+    public void setAmbient(float r, float g, float b) {
+        ambient.set(r, g, b);
     }
 
     // Поиск объекта по имени во всей иерархии.

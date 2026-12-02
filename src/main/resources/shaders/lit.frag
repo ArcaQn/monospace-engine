@@ -1,0 +1,74 @@
+#version 460 core
+
+in vec3 vWorldPos;
+in vec3 vNormal;
+in vec2 vTexCoord;
+
+out vec4 FragColor;
+
+uniform sampler2D uTexture;
+uniform int uHasTexture;
+uniform vec3 uColor;
+uniform vec3 uSpecular;
+uniform float uShininess;
+uniform vec3 uEmissive;
+uniform float uEmissiveIntensity;
+
+// Освещение
+uniform vec3 uAmbient;
+uniform vec3 uCameraPos;
+uniform int uLightCount;
+#define MAX_LIGHTS 8
+uniform vec3 uLightPositions[MAX_LIGHTS];
+uniform vec3 uLightColors[MAX_LIGHTS];
+uniform float uLightIntensities[MAX_LIGHTS];
+
+uniform int uPaletteIndex;
+
+// Цветовые палитры. 0 — выключена (обычные цвета), дальше по циклу F4.
+vec3 applyPalette(vec3 c, int index) {
+    if (index == 1) {                       // чёрно-белая
+        float g = dot(c, vec3(0.299, 0.587, 0.114));
+        return vec3(g);
+    }
+    if (index == 2) {                       // тёплая (сепия)
+        return vec3(c.r, c.g * 0.62, c.b * 0.28);
+    }
+    if (index == 3) {                       // холодная (синяя)
+        return vec3(c.r * 0.4, c.g * 0.75, c.b);
+    }
+    if (index == 4) {                       // зелёный люминофор (старый монитор)
+        float g = dot(c, vec3(0.299, 0.587, 0.114));
+        return vec3(g * 0.25, g, g * 0.25);
+    }
+    return c;
+}
+
+void main()
+{
+    vec3 base = uHasTexture == 1 ? texture(uTexture, vTexCoord).rgb : uColor;
+    vec3 N = normalize(vNormal);
+    vec3 V = normalize(uCameraPos - vWorldPos);
+
+    // Фоновое освещение.
+    vec3 result = uAmbient * base;
+
+    // Диффузный и бликовый свет по Блинну—Фонгу.
+    for (int i = 0; i < uLightCount && i < MAX_LIGHTS; i++) {
+        vec3 L = normalize(uLightPositions[i] - vWorldPos);
+        float diff = max(dot(N, L), 0.0);
+
+        // Полувектор между L и V: блик считается по нему, это и есть вариант Блинна.
+        vec3 H = normalize(L + V);
+        float spec = pow(max(dot(N, H), 0.0), uShininess);
+
+        vec3 lightColor = uLightColors[i] * uLightIntensities[i];
+        result += base * diff * lightColor;
+        result += uSpecular * spec * lightColor;
+    }
+
+    // Излучение объекта добавляется независимо от освещения.
+    result += uEmissive * uEmissiveIntensity;
+
+    FragColor = vec4(applyPalette(result, uPaletteIndex), 1.0);
+}

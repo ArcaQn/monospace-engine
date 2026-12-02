@@ -11,6 +11,7 @@ import org.lwjgl.opengl.GL30;
  * Рисует через индексы (EBO), если они есть, иначе как обычный массив вершин.
  */
 public class Mesh {
+    private final MeshData data;
     private final int vao;
     private final int positionVbo;
     private final int normalVbo;
@@ -22,6 +23,7 @@ public class Mesh {
     private final boolean indexed;
 
     public Mesh(MeshData data) {
+        this.data = data;
         vertexCount = data.positions.length / 3;
         indexed = data.indices != null && data.indices.length > 0;
         indexCount = indexed ? data.indices.length : 0;
@@ -63,6 +65,11 @@ public class Mesh {
             GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, vertexCount);
         }
         GL30.glBindVertexArray(0);
+    }
+
+    // CPU-данные сетки — нужны трассировщику лучей для построения треугольников.
+    public MeshData meshData() {
+        return data;
     }
 
     public void destroy() {

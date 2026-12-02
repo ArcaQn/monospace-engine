@@ -37,7 +37,7 @@ public class Camera {
 
     // Скорости заданы в единицах в секунду и градусах в секунду: движение
     // умножается на deltaTime, поэтому от частоты кадров не зависит.
-    private static final float MOVE_SPEED = 3.0f;
+    private static final float MOVE_SPEED = 6.0f;
     private static final float TURN_SPEED = (float) Math.toRadians(90.0);
 
     // Точка, вокруг которой вращается камера в режиме ORBIT. Клавиши двигают её
@@ -134,6 +134,11 @@ public class Camera {
 
     public Mode mode() {
         return mode;
+    }
+
+    // Мировая позиция камеры — нужна для расчёта бликов (вектор взгляда).
+    public Vector3f position() {
+        return position;
     }
 
     /**

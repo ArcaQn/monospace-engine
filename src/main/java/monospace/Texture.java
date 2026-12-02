@@ -23,6 +23,11 @@ public class Texture {
         this.id = id;
     }
 
+    // Идентификатор текстуры OpenGL — нужен для привязки к текстурному юниту вручную.
+    public int id() {
+        return id;
+    }
+
     // Загрузка из ресурса на classpath (например, "/textures/stone.png").
     public static Texture fromResource(String resourcePath) throws IOException {
         try (InputStream stream = Texture.class.getResourceAsStream(resourcePath)) {

@@ -111,6 +111,19 @@ public class ModelLoader {
                 }
                 material.setEmissive(emissive.r(), emissive.g(), emissive.b(), intensity);
             }
+
+            // Блик: цвет (Ks) и блеск (Ns) для модели Блинна—Фонга.
+            AIColor4D specular = AIColor4D.calloc(stack);
+            if (aiGetMaterialColor(aiMaterial, stack.UTF8("$clr.specular"), aiTextureType_NONE, 0, specular) == aiReturn_SUCCESS) {
+                material.setSpecular(specular.r(), specular.g(), specular.b());
+            }
+            FloatBuffer shininessBuf = stack.mallocFloat(1);
+            IntBuffer shininessMax = stack.mallocInt(1);
+            shininessMax.put(0, 1);
+            if (aiGetMaterialFloatArray(aiMaterial, stack.UTF8("$mat.shininess"),
+                    aiTextureType_NONE, 0, shininessBuf, shininessMax) == aiReturn_SUCCESS) {
+                material.setShininess(shininessBuf.get(0));
+            }
         }
 
         // Текстура: путь либо к файлу рядом с моделью, либо к встроенной

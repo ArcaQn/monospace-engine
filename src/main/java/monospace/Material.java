@@ -15,6 +15,10 @@ public class Material {
     private final Vector3f emissiveColor = new Vector3f(0.0f, 0.0f, 0.0f);
     private float emissiveIntensity = 0.0f;
 
+    // Блик: цвет (сила) и блеск (ширина блика) для модели Блинна—Фонга.
+    private final Vector3f specular = new Vector3f(0.25f, 0.25f, 0.25f);
+    private float shininess = 32.0f;
+
     public Vector3f color() {
         return color;
     }
@@ -47,8 +51,26 @@ public class Material {
         return this;
     }
 
+    public Vector3f specular() {
+        return specular;
+    }
+
+    public Material setSpecular(float r, float g, float b) {
+        specular.set(r, g, b);
+        return this;
+    }
+
+    public float shininess() {
+        return shininess;
+    }
+
+    public Material setShininess(float shininess) {
+        this.shininess = shininess;
+        return this;
+    }
+
     // Передаёт параметры материала в шейдер: текстуру на юнит 0 или сплошной
-    // цвет, а также цвет и интенсивность излучения.
+    // цвет, блик, а также цвет и интенсивность излучения.
     public void apply(Shader shader) {
         if (texture != null) {
             texture.bind(0);
@@ -58,6 +80,8 @@ public class Material {
             shader.setInt("uHasTexture", 0);
             shader.setVector3f("uColor", color);
         }
+        shader.setVector3f("uSpecular", specular);
+        shader.setFloat("uShininess", shininess);
         shader.setVector3f("uEmissive", emissiveColor);
         shader.setFloat("uEmissiveIntensity", emissiveIntensity);
     }
