@@ -6,6 +6,7 @@ import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
+import java.io.File;
 
 import org.lwjgl.opengl.GL11;
 
@@ -33,6 +34,30 @@ public class GlyphAtlas {
         texture.destroy();
     }
 
+    // Пытается загрузить JetBrains Mono (путь можно переопределить -Dmonospace.font=...),
+    // иначе откатывается на системный Monospaced.
+    private static Font loadFont(float size) {
+        String customPath = System.getProperty("monospace.font");
+        String localAppData = System.getenv("LOCALAPPDATA");
+        String[] candidates = customPath != null
+                ? new String[] {customPath}
+                : new String[] {
+                        (localAppData != null ? localAppData : "") + "\\Microsoft\\Windows\\Fonts\\JetBrainsMono-Regular.ttf",
+                        "C:\\Windows\\Fonts\\JetBrainsMono-Regular.ttf"
+                };
+        for (String path : candidates) {
+            File file = new File(path);
+            if (file.isFile()) {
+                try {
+                    return Font.createFont(Font.TRUETYPE_FONT, file).deriveFont(Font.PLAIN, size);
+                } catch (Exception e) {
+                    // пробуем следующий кандидат
+                }
+            }
+        }
+        return new Font(Font.MONOSPACED, Font.PLAIN, (int) size);
+    }
+
     private static Texture build() {
         // BufferedImage и шрифты работают и без физического дисплея.
         System.setProperty("java.awt.headless", "true");
@@ -45,7 +70,7 @@ public class GlyphAtlas {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
             g.setColor(Color.WHITE);
-            g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, GLYPH_SIZE - 4));
+            g.setFont(loadFont(GLYPH_SIZE - 4));
             FontMetrics metrics = g.getFontMetrics();
             for (int i = 0; i < CHARS.length(); i++) {
                 String s = String.valueOf(CHARS.charAt(i));
