@@ -15,7 +15,7 @@ import java.awt.image.BufferedImage;
  */
 public class GlyphAtlas {
     public static final String CHARS = ".:-=+*#%@";
-    private static final int GLYPH_SIZE = 64;
+    private static final int GLYPH_SIZE = 32;
 
     private final Texture texture;
 

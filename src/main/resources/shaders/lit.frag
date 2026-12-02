@@ -55,14 +55,18 @@ void main()
 
     // Диффузный и бликовый свет по Блинну—Фонгу.
     for (int i = 0; i < uLightCount && i < MAX_LIGHTS; i++) {
-        vec3 L = normalize(uLightPositions[i] - vWorldPos);
+        vec3 toLight = uLightPositions[i] - vWorldPos;
+        float dist = length(toLight);
+        vec3 L = toLight / dist;
         float diff = max(dot(N, L), 0.0);
 
         // Полувектор между L и V: блик считается по нему, это и есть вариант Блинна.
         vec3 H = normalize(L + V);
         float spec = pow(max(dot(N, H), 0.0), uShininess);
 
-        vec3 lightColor = uLightColors[i] * uLightIntensities[i];
+        // Затухание по расстоянию: точечный источник должен слабеть с дистанцией.
+        float attenuation = 1.0 / (1.0 + 0.08 * dist * dist);
+        vec3 lightColor = uLightColors[i] * uLightIntensities[i] * attenuation;
         result += base * diff * lightColor;
         result += uSpecular * spec * lightColor;
     }

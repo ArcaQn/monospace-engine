@@ -2,10 +2,11 @@
 
 out vec4 FragColor;
 
-uniform sampler2D uScene;   // FBO со сценой (с мипмапами)
+uniform sampler2D uScene;   // текстура сцены (FBO или результат трассировки)
 uniform sampler2D uGlyphs;  // атлас символов . : - = + * # % @
-uniform vec2 uResolution;   // размер окна в пикселях
-uniform float uCellSize;    // размер ячейки в пикселях
+uniform vec2 uResolution;   // разрешение текстуры-источника в пикселях
+uniform vec2 uWindowRes;    // разрешение окна в пикселях
+uniform float uCellSize;    // размер ячейки в пикселях источника
 uniform int uPaletteIndex;
 
 #define GLYPH_COUNT 10.0
@@ -30,21 +31,23 @@ vec3 applyPalette(vec3 c, int index) {
 
 void main()
 {
-    // Ячейка, в которой находится текущий пиксель, и позиция внутри неё (0..1).
-    vec2 cell = floor(gl_FragCoord.xy / uCellSize);
-    vec2 local = (gl_FragCoord.xy - cell * uCellSize) / uCellSize;
+    // UV текущего пикселя в окне (0..1) — так раскладка не зависит от разрешения окна.
+    vec2 uv = gl_FragCoord.xy / uWindowRes;
+    // Ячейка (в координатах источника) и позиция внутри неё.
+    vec2 cellCount = uResolution / uCellSize;
+    vec2 cell = floor(uv * cellCount);
+    vec2 local = fract(uv * cellCount);
 
-    // Средняя яркость ячейки: мип-уровень, где ячейка занимает примерно один тексель,
-    // даёт усреднение по области без дорогого цикла по всем пикселям ячейки.
+    // Средняя яркость ячейки: мип-уровень, где ячейка занимает ~ один тексель.
     float lod = max(log2(uCellSize), 0.0);
-    vec2 cellCenterUv = (cell + 0.5) * uCellSize / uResolution;
+    vec2 cellCenterUv = (cell + 0.5) / cellCount;
     vec3 avg = textureLod(uScene, cellCenterUv, lod).rgb;
 
-    // По яркости выбираем символ из набора (0 — самый «лёгкий», 9 — самый «плотный»).
+    // По яркости выбираем символ (0 — самый «лёгкий», 9 — самый «плотный»).
     float lum = dot(avg, vec3(0.299, 0.587, 0.114));
     int idx = int(clamp(lum, 0.0, 0.9999) * GLYPH_COUNT);
 
-    // Выбираем глиф из атласа; alpha — «маска» символа.
+    // Глиф из атласа; alpha — маска символа.
     vec2 glyphUv = vec2((float(idx) + local.x) / GLYPH_COUNT, local.y);
     float glyph = texture(uGlyphs, glyphUv).a;
 

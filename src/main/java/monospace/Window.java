@@ -68,7 +68,7 @@ public class Window {
     // Режимы отображения: ASCII — основной, полигональный — служебный (F2).
     private boolean asciiMode = Boolean.parseBoolean(System.getProperty("monospace.ascii", "true"));
     // Размер ячейки ASCII в пикселях: Z уменьшает, X увеличивает (с ограничением).
-    private int cellSize = 8;
+    private int cellSize = 16;
     private static final int MIN_CELL = 2;
     private static final int MAX_CELL = 64;
 
@@ -270,9 +270,10 @@ public class Window {
     // в ряд, плюс светящийся объект для демонстрации излучения.
     private void buildScene() {
         // Базовое окружение: ambient и пара точечных ламп, чтобы освещение было видно.
-        scene.setAmbient(0.18f, 0.18f, 0.22f);
-        scene.add(new Light(3.0f, 4.0f, 3.0f, 1.0f, 1.0f, 0.95f, 1.2f));
-        scene.add(new Light(-3.0f, 2.0f, -2.0f, 0.5f, 0.6f, 1.0f, 1.0f));
+        // Интенсивность компенсирует затухание по расстоянию (см. lit.frag).
+        scene.setAmbient(0.22f, 0.22f, 0.25f);
+        scene.add(new Light(6.0f, 8.0f, 4.0f, 1.0f, 0.98f, 0.95f, 10.0f)); // основной тёплый
+        scene.add(new Light(-5.0f, 3.0f, -3.0f, 0.5f, 0.6f, 1.0f, 4.0f));   // холодная подсветка
 
         List<LoadedModel> models = loadAllModels(findModelFiles());
 
@@ -293,7 +294,7 @@ public class Window {
         emissive.setMesh(new Mesh(cubeMeshData()));
         emissive.setMaterial(new Material()
                 .setColor(1.0f, 0.2f, 0.2f)
-                .setEmissive(1.0f, 0.1f, 0.05f, 1.5f));
+                .setEmissive(1.0f, 0.1f, 0.05f, 0.5f));
         emissive.transform().setPosition(0.0f, 2.5f, 0.0f).setScale(0.4f, 0.4f, 0.4f);
         scene.add(emissive);
     }
@@ -485,7 +486,7 @@ public class Window {
             // Трассировка лучей: результат в текстуру, выводим как есть или через ASCII.
             rayTracer.render(scene, camera);
             if (asciiMode) {
-                renderAsciiPass(rayTracer.outputTexture());
+                renderAsciiPass(rayTracer.outputTexture(), rayTracer.width(), rayTracer.height());
             } else {
                 renderScreen(rayTracer.outputTexture());
             }
@@ -497,7 +498,7 @@ public class Window {
             renderScene(shader);
             framebuffer.generateMipmaps();
             GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
-            renderAsciiPass(framebuffer.colorTexture());
+            renderAsciiPass(framebuffer.colorTexture(), framebufferWidth, framebufferHeight);
         } else {
             renderPolygon();
         }
@@ -511,7 +512,7 @@ public class Window {
     }
 
     // ASCII-проход: читает текстуру сцены и атлас символов, рисует один полноэкранный треугольник.
-    private void renderAsciiPass(int sceneTexture) {
+    private void renderAsciiPass(int sceneTexture, int texWidth, int texHeight) {
         glViewport(0, 0, framebufferWidth, framebufferHeight);
         glDisable(GL_DEPTH_TEST);
         glClear(GL_COLOR_BUFFER_BIT);
@@ -523,7 +524,8 @@ public class Window {
         GL13.glActiveTexture(GL13.GL_TEXTURE1);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, glyphAtlas.texture().id());
         asciiShader.setInt("uGlyphs", 1);
-        asciiShader.setVector2f("uResolution", framebufferWidth, framebufferHeight);
+        asciiShader.setVector2f("uResolution", texWidth, texHeight);
+        asciiShader.setVector2f("uWindowRes", framebufferWidth, framebufferHeight);
         asciiShader.setFloat("uCellSize", cellSize);
         asciiShader.setInt("uPaletteIndex", paletteIndex);
 

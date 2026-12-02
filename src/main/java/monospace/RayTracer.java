@@ -22,9 +22,9 @@ import java.util.Map;
  * и отражения с несколькими отскоками. Результат пишется в текстуру.
  */
 public class RayTracer {
-    // Трассируем один луч на блок 8x8 пикселей окна — разрешение низкое,
-    // чтобы brute-force пересечения на слабом GPU оставались быстрыми.
-    private static final int RT_SCALE = 8;
+    // Трассируем один луч на блок rtScale x rtScale пикселей окна.
+    // Меньше = выше разрешение (но медленнее). Меняется через -Dmonospace.rtScale=...
+    private final int rtScale = Math.max(1, Integer.parseInt(System.getProperty("monospace.rtScale", "2")));
 
     private final Shader computeShader;
     private final int trianglesSsbo;
@@ -49,8 +49,8 @@ public class RayTracer {
 
     // Пересоздаёт выходную текстуру под новое разрешение окна.
     public void resize(int windowWidth, int windowHeight) {
-        int w = Math.max(1, windowWidth / RT_SCALE);
-        int h = Math.max(1, windowHeight / RT_SCALE);
+        int w = Math.max(1, windowWidth / rtScale);
+        int h = Math.max(1, windowHeight / rtScale);
         if (w == width && h == height && outputTexture != 0) {
             return;
         }
@@ -65,12 +65,22 @@ public class RayTracer {
         GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA32F, width, height, 0,
                 GL11.GL_RGBA, GL11.GL_FLOAT, (ByteBuffer) null);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        // NEAREST при увеличении — чтобы низкоразрешительная трассировка выглядела
+        // чётко («пикселизировано»), а не мыльно.
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
     }
 
     public int outputTexture() {
         return outputTexture;
+    }
+
+    public int width() {
+        return width;
+    }
+
+    public int height() {
+        return height;
     }
 
     public void render(Scene scene, Camera camera) {
@@ -85,7 +95,7 @@ public class RayTracer {
         GL30.glBindBufferBase(GL43.GL_SHADER_STORAGE_BUFFER, 2, lightsSsbo);
         GL42.glBindImageTexture(3, outputTexture, 0, false, 0, GL30.GL_WRITE_ONLY, GL30.GL_RGBA32F);
 
-        computeShader.setInt("uTriangleCount", collected[0].length / 12);
+        computeShader.setInt("uTriangleCount", collected[0].length / 16);
         computeShader.setInt("uLightCount", collected[2].length / 8);
         computeShader.setVector3f("uCameraPos", camera.position());
         computeShader.setVector3f("uAmbient", scene.ambient());
@@ -131,7 +141,7 @@ public class RayTracer {
             }
         }
 
-        float[] triangles = new float[triangleCount * 12];
+        float[] triangles = new float[triangleCount * 16];
         int tri = 0;
         for (GameObject o : objects) {
             Mesh mesh = o.mesh();
@@ -148,7 +158,8 @@ public class RayTracer {
                 writeVertex(triangles, tri, 0, data, data.indices[i], world, 0.0f);
                 writeVertex(triangles, tri, 1, data, data.indices[i + 1], world, 0.0f);
                 writeVertex(triangles, tri, 2, data, data.indices[i + 2], world, matIdx);
-                tri += 12;
+                writeBoundingSphere(triangles, tri);
+                tri += 16;
             }
         }
 
@@ -214,6 +225,24 @@ public class RayTracer {
         triangles[b + 1] = tmp.y;
         triangles[b + 2] = tmp.z;
         triangles[b + 3] = w;
+    }
+
+    // Описанная сфера треугольника (центр + радиус) — для быстрой отбраковки лучей в шейдере.
+    private void writeBoundingSphere(float[] triangles, int tri) {
+        float cx = (triangles[tri] + triangles[tri + 4] + triangles[tri + 8]) / 3.0f;
+        float cy = (triangles[tri + 1] + triangles[tri + 5] + triangles[tri + 9]) / 3.0f;
+        float cz = (triangles[tri + 2] + triangles[tri + 6] + triangles[tri + 10]) / 3.0f;
+        float radius = 0.0f;
+        for (int k = 0; k < 3; k++) {
+            float dx = triangles[tri + k * 4] - cx;
+            float dy = triangles[tri + k * 4 + 1] - cy;
+            float dz = triangles[tri + k * 4 + 2] - cz;
+            radius = Math.max(radius, (float) Math.sqrt(dx * dx + dy * dy + dz * dz));
+        }
+        triangles[tri + 12] = cx;
+        triangles[tri + 13] = cy;
+        triangles[tri + 14] = cz;
+        triangles[tri + 15] = radius;
     }
 
     private void upload(int ssbo, float[] data) {
