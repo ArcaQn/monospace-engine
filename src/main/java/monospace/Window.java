@@ -1,5 +1,8 @@
 package monospace;
 
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.lwjgl.*;
 import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.*;
@@ -46,6 +49,44 @@ public class Window {
     // Зазор между моделями в ряду (в мировых единицах).
     private static final float MODEL_GAP = 2.0f;
 
+    // Полноэкранный режим: стартуем в fullscreen, F11 переключает.
+    private boolean fullscreen = true;
+    private int windowedX = 100, windowedY = 100, windowedWidth = 1600, windowedHeight = 900;
+
+    // Текущая палитра (0 — выключена), F4 циклически: выкл -> ... -> выкл.
+    private int paletteIndex = 0;
+    private static final int PALETTE_COUNT = 5;
+
+    // Максимум точечных источников, передаваемых в шейдер.
+    private static final int MAX_LIGHTS = 8;
+
+    // Вспомогательные матрицы/векторы, чтобы не выделять память в каждом кадре.
+    private final Matrix4f normalSource = new Matrix4f();
+    private final Matrix3f normalMatrix = new Matrix3f();
+    private final Vector3f lightPosition = new Vector3f();
+
+    // Режимы отображения: ASCII — основной, полигональный — служебный (F2).
+    private boolean asciiMode = Boolean.parseBoolean(System.getProperty("monospace.ascii", "true"));
+    // Размер ячейки ASCII в пикселях: Z уменьшает, X увеличивает (с ограничением).
+    private int cellSize = 8;
+    private static final int MIN_CELL = 2;
+    private static final int MAX_CELL = 64;
+
+    // FBO для рендера сцены в ASCII-режиме и его размер.
+    private Framebuffer framebuffer;
+    private int framebufferWidth = 1600;
+    private int framebufferHeight = 900;
+
+    // ASCII-проход.
+    private Shader asciiShader;
+    private GlyphAtlas glyphAtlas;
+    private int fullscreenVao;
+
+    // Трассировка лучей (F3) — дополнительный режим разработчика.
+    private boolean rayTracing = Boolean.parseBoolean(System.getProperty("monospace.raytracing", "false"));
+    private RayTracer rayTracer;
+    private Shader screenShader;
+
     public void run() throws IOException {
         System.out.println("Hello LWJGL " + Version.getVersion() + "!");
 
@@ -82,6 +123,28 @@ public class Window {
                         applyCursorMode();
                     }
 
+                    // F11 — полноэкранный/оконный режим.
+                    if ( key == GLFW_KEY_F11 && action == GLFW_PRESS )
+                        toggleFullscreen();
+
+                    // F4 — циклическое переключение палитры.
+                    if ( key == GLFW_KEY_F4 && action == GLFW_PRESS )
+                        paletteIndex = (paletteIndex + 1) % PALETTE_COUNT;
+
+                    // F2 — переключение ASCII / полигональный режим.
+                    if ( key == GLFW_KEY_F2 && action == GLFW_PRESS )
+                        asciiMode = !asciiMode;
+
+                    // Z/X — размер ячейки ASCII (меньше/больше), с ограничением.
+                    if ( (key == GLFW_KEY_Z) && (action == GLFW_PRESS || action == GLFW_REPEAT) )
+                        cellSize = Math.max(MIN_CELL, cellSize - 1);
+                    if ( (key == GLFW_KEY_X) && (action == GLFW_PRESS || action == GLFW_REPEAT) )
+                        cellSize = Math.min(MAX_CELL, cellSize + 1);
+
+                    // F3 — вкл/выкл трассировку лучей (режим разработчика).
+                    if ( key == GLFW_KEY_F3 && action == GLFW_PRESS )
+                        rayTracing = !rayTracing;
+
                     // Остальные клавиши храним как состояние: движение считается
                     // в каждом кадре с учётом deltaTime.
                     if ( key < 0 || key > GLFW_KEY_LAST )
@@ -93,19 +156,11 @@ public class Window {
                         keys[key] = false;
                 });
 
-        try ( MemoryStack stack = stackPush() ) {
-            IntBuffer pWidth = stack.mallocInt(1);
-            IntBuffer pHeight = stack.mallocInt(1);
-
-            glfwGetWindowSize(window, pWidth, pHeight);
-
-            GLFWVidMode vidmode = glfwGetVideoMode(glfwGetPrimaryMonitor());
-
-            glfwSetWindowPos(
-                    window,
-                    (vidmode.width() - pWidth.get(0)) / 2,
-                    (vidmode.height() - pHeight.get(0)) / 2
-            );
+        // Стартуем сразу в полном экране (F11 вернёт в окно).
+        GLFWVidMode vidmode = glfwGetVideoMode(glfwGetPrimaryMonitor());
+        if (vidmode != null) {
+            glfwSetWindowMonitor(window, glfwGetPrimaryMonitor(), 0, 0,
+                    vidmode.width(), vidmode.height(), GLFW_DONT_CARE);
         }
 
         // Сделать контекст OpenGL текущим
@@ -125,6 +180,14 @@ public class Window {
         glfwSetFramebufferSizeCallback(window, (win, width, height) -> {
             glViewport(0, 0, width, height);
             camera.setAspect(width, height);
+            framebufferWidth = width;
+            framebufferHeight = height;
+            if (framebuffer != null) {
+                framebuffer.resize(width, height);
+            }
+            if (rayTracer != null) {
+                rayTracer.resize(width, height);
+            }
         });
 
         // ЛКМ зажата — вращаем камеру, отпущена — перестаём
@@ -175,24 +238,42 @@ public class Window {
             IntBuffer fbHeight = stack.mallocInt(1);
             glfwGetFramebufferSize(window, fbWidth, fbHeight);
 
-            glViewport(0, 0, fbWidth.get(0), fbHeight.get(0));
-            camera.setAspect(fbWidth.get(0), fbHeight.get(0));
+            framebufferWidth = fbWidth.get(0);
+            framebufferHeight = fbHeight.get(0);
+            glViewport(0, 0, framebufferWidth, framebufferHeight);
+            camera.setAspect(framebufferWidth, framebufferHeight);
         }
 
         glfwShowWindow(window);
 
-        shader = new Shader();
+        shader = Shader.load("/shaders/lit.vert", "/shaders/lit.frag");
 
         System.out.println("OpenGL: " + glGetString(GL_VERSION));
         System.out.println("Видеокарта: " + glGetString(GL_RENDERER));
 
         scene = new Scene();
         buildScene();
+
+        // ASCII-инфраструктура: FBO, атлас символов, шейдер и пустой VAO для полноэкранного треугольника.
+        framebuffer = new Framebuffer(framebufferWidth, framebufferHeight);
+        glyphAtlas = new GlyphAtlas();
+        asciiShader = Shader.load("/shaders/fullscreen.vert", "/shaders/ascii.frag");
+        fullscreenVao = GL30.glGenVertexArrays();
+
+        // Трассировка лучей: compute-шейдер + вывод результата через полноэкранный квад.
+        screenShader = Shader.load("/shaders/fullscreen.vert", "/shaders/screen.frag");
+        rayTracer = new RayTracer();
+        rayTracer.resize(framebufferWidth, framebufferHeight);
     }
 
     // Собирает сцену: подхватывает все модели из папки models/ и раскладывает их
     // в ряд, плюс светящийся объект для демонстрации излучения.
     private void buildScene() {
+        // Базовое окружение: ambient и пара точечных ламп, чтобы освещение было видно.
+        scene.setAmbient(0.18f, 0.18f, 0.22f);
+        scene.add(new Light(3.0f, 4.0f, 3.0f, 1.0f, 1.0f, 0.95f, 1.2f));
+        scene.add(new Light(-3.0f, 2.0f, -2.0f, 0.5f, 0.6f, 1.0f, 1.0f));
+
         List<LoadedModel> models = loadAllModels(findModelFiles());
 
         if (models.isEmpty()) {
@@ -398,25 +479,150 @@ public class Window {
         }
     }
 
-    // Рисует все видимые объекты сцены: для каждого передаём его мировую матрицу
-    // и параметры материала, затем рисуем сетку.
+    // Разветвляет на трассировку лучей / ASCII / полигональный режим.
     private void render() {
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        if (rayTracing) {
+            // Трассировка лучей: результат в текстуру, выводим как есть или через ASCII.
+            rayTracer.render(scene, camera);
+            if (asciiMode) {
+                renderAsciiPass(rayTracer.outputTexture());
+            } else {
+                renderScreen(rayTracer.outputTexture());
+            }
+        } else if (asciiMode) {
+            // ASCII: сцена в FBO, затем по ячейкам подбираем символы.
+            framebuffer.bind();
+            glEnable(GL_DEPTH_TEST);
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            renderScene(shader);
+            framebuffer.generateMipmaps();
+            GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
+            renderAsciiPass(framebuffer.colorTexture());
+        } else {
+            renderPolygon();
+        }
+    }
 
+    // Полигональный режим: обычный растеризованный вывод с освещением.
+    private void renderPolygon() {
+        glEnable(GL_DEPTH_TEST);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        renderScene(shader);
+    }
+
+    // ASCII-проход: читает текстуру сцены и атлас символов, рисует один полноэкранный треугольник.
+    private void renderAsciiPass(int sceneTexture) {
+        glViewport(0, 0, framebufferWidth, framebufferHeight);
+        glDisable(GL_DEPTH_TEST);
+        glClear(GL_COLOR_BUFFER_BIT);
+
+        asciiShader.bind();
+        GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneTexture);
+        asciiShader.setInt("uScene", 0);
+        GL13.glActiveTexture(GL13.GL_TEXTURE1);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, glyphAtlas.texture().id());
+        asciiShader.setInt("uGlyphs", 1);
+        asciiShader.setVector2f("uResolution", framebufferWidth, framebufferHeight);
+        asciiShader.setFloat("uCellSize", cellSize);
+        asciiShader.setInt("uPaletteIndex", paletteIndex);
+
+        GL30.glBindVertexArray(fullscreenVao);
+        GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
+        GL30.glBindVertexArray(0);
+        asciiShader.unbind();
+    }
+
+    // Простой вывод текстуры — для результата трассировки лучей в полигональном режиме.
+    private void renderScreen(int texture) {
+        glViewport(0, 0, framebufferWidth, framebufferHeight);
+        glDisable(GL_DEPTH_TEST);
+        glClear(GL_COLOR_BUFFER_BIT);
+
+        screenShader.bind();
+        GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
+        screenShader.setInt("uTexture", 0);
+        GL30.glBindVertexArray(fullscreenVao);
+        GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
+        GL30.glBindVertexArray(0);
+        screenShader.unbind();
+    }
+
+    // Рисует все видимые объекты сцены с освещением в текущий framebuffer.
+    private void renderScene(Shader shader) {
         shader.bind();
         shader.setMatrix4("uView", camera.viewMatrix());
         shader.setMatrix4("uProjection", camera.projectionMatrix());
+        shader.setVector3f("uAmbient", scene.ambient());
+        shader.setVector3f("uCameraPos", camera.position());
+        shader.setInt("uPaletteIndex", paletteIndex);
+        applyLights(shader);
 
         scene.forEach(object -> {
             if (!object.visible() || object.mesh() == null || object.material() == null) {
                 return;
             }
+            normalSource.set(object.worldMatrix());
+            normalSource.normal(normalMatrix); // обратная транспонированная верхней 3x3
             shader.setMatrix4("uModel", object.worldMatrix());
+            shader.setMatrix3("uNormalMatrix", normalMatrix);
             object.material().apply(shader);
             object.mesh().draw();
         });
 
         shader.unbind();
+    }
+
+    // Собирает источники света: явные лампы сцены + светящиеся объекты
+    // (их мировая позиция, цвет и яркость становятся точечным источником).
+    private void applyLights(Shader shader) {
+        int[] index = {0};
+
+        for (Light light : scene.lights()) {
+            if (index[0] >= MAX_LIGHTS) break;
+            setLight(shader, index[0]++, light.position, light.color, light.intensity);
+        }
+
+        scene.forEach(object -> {
+            if (index[0] >= MAX_LIGHTS) return;
+            Material material = object.material();
+            if (material == null || material.emissiveIntensity() <= 0.0f) return;
+            object.worldMatrix().getTranslation(lightPosition);
+            setLight(shader, index[0]++, lightPosition, material.emissiveColor(), material.emissiveIntensity());
+        });
+
+        shader.setInt("uLightCount", index[0]);
+    }
+
+    private void setLight(Shader shader, int i, Vector3f position, Vector3f color, float intensity) {
+        shader.setVector3f("uLightPositions[" + i + "]", position);
+        shader.setVector3f("uLightColors[" + i + "]", color);
+        shader.setFloat("uLightIntensities[" + i + "]", intensity);
+    }
+
+    // Переключает полноэкранный и оконный режимы, сохраняя параметры окна.
+    private void toggleFullscreen() {
+        if (fullscreen) {
+            glfwSetWindowMonitor(window, NULL, windowedX, windowedY, windowedWidth, windowedHeight, GLFW_DONT_CARE);
+            fullscreen = false;
+        } else {
+            try (MemoryStack stack = stackPush()) {
+                IntBuffer x = stack.mallocInt(1);
+                IntBuffer y = stack.mallocInt(1);
+                IntBuffer w = stack.mallocInt(1);
+                IntBuffer h = stack.mallocInt(1);
+                glfwGetWindowPos(window, x, y);
+                glfwGetWindowSize(window, w, h);
+                windowedX = x.get(0);
+                windowedY = y.get(0);
+                windowedWidth = w.get(0);
+                windowedHeight = h.get(0);
+            }
+            GLFWVidMode vidmode = glfwGetVideoMode(glfwGetPrimaryMonitor());
+            glfwSetWindowMonitor(window, glfwGetPrimaryMonitor(), 0, 0, vidmode.width(), vidmode.height(), GLFW_DONT_CARE);
+            fullscreen = true;
+        }
     }
 
     // 1, если клавиша зажата, иначе 0.
@@ -446,9 +652,15 @@ public class Window {
     }
 
     private void cleanup() {
-        // Сначала ресурсы OpenGL сцены и шейдера, пока контекст ещё жив
+        // Сначала ресурсы OpenGL сцены, шейдеров и FBO, пока контекст ещё жив
         scene.destroy();
+        framebuffer.destroy();
+        glyphAtlas.destroy();
         shader.cleanup();
+        asciiShader.cleanup();
+        screenShader.cleanup();
+        rayTracer.cleanup();
+        GL30.glDeleteVertexArrays(fullscreenVao);
 
         glfwFreeCallbacks(window);
         glfwDestroyWindow(window);

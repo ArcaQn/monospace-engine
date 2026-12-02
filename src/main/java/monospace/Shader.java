@@ -3,56 +3,62 @@ package monospace;
 import java.io.IOException;
 import java.nio.FloatBuffer;
 
+import org.joml.Matrix3f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 import org.lwjgl.system.MemoryStack;
 
 import static org.lwjgl.opengl.GL20.*;
+import static org.lwjgl.opengl.GL43.GL_COMPUTE_SHADER;
 
+/**
+ * Шейдерная программа. Умеет загружать пару «вершинный + фрагментный» и
+ * отдельный compute-шейдер (для трассировки лучей).
+ */
 public class Shader {
-    private final String vertexSource;
-    private final String fragmentSource;
-
-    private final int vertexShader;
-    private final int fragmentShader;
     private final int shaderProgram;
 
-    public Shader() throws IOException {
-        vertexSource = readShader("/shaders/basic.vert");
-        fragmentSource = readShader("/shaders/basic.frag");
-
-        vertexShader = glCreateShader(GL_VERTEX_SHADER);
-        fragmentShader = glCreateShader(GL_FRAGMENT_SHADER);
-
-        shaderProgram = glCreateProgram();
-
-        compileProgram();
+    private Shader(int shaderProgram) {
+        this.shaderProgram = shaderProgram;
     }
 
-    private void compileProgram() {
-        // Vertex Shader
-        glShaderSource(vertexShader, vertexSource);
-        glCompileShader(vertexShader);
-        checkCompile(vertexShader);
+    // Программа из вершинного и фрагментного шейдера.
+    public static Shader load(String vertexResource, String fragmentResource) throws IOException {
+        int vertexShader = compile(GL_VERTEX_SHADER, readShader(vertexResource));
+        int fragmentShader = compile(GL_FRAGMENT_SHADER, readShader(fragmentResource));
+        return new Shader(link(vertexShader, fragmentShader));
+    }
 
-        // Fragment Shader
-        glShaderSource(fragmentShader, fragmentSource);
-        glCompileShader(fragmentShader);
-        checkCompile(fragmentShader);
+    // Программа только из compute-шейдера.
+    public static Shader compute(String computeResource) throws IOException {
+        int computeShader = compile(GL_COMPUTE_SHADER, readShader(computeResource));
+        return new Shader(link(computeShader));
+    }
 
-        // Shader Program
-        glAttachShader(shaderProgram, vertexShader);
-        glAttachShader(shaderProgram, fragmentShader);
-        glLinkProgram(shaderProgram);
-        checkLink(shaderProgram);
+    private static int compile(int type, String source) {
+        int shader = glCreateShader(type);
+        glShaderSource(shader, source);
+        glCompileShader(shader);
+        if (glGetShaderi(shader, GL_COMPILE_STATUS) == GL_FALSE) {
+            throw new RuntimeException("Shader compile error:\n" + glGetShaderInfoLog(shader));
+        }
+        return shader;
+    }
 
-        glDetachShader(shaderProgram, vertexShader);
-        glDetachShader(shaderProgram, fragmentShader);
-
-        glDeleteShader(vertexShader);
-        glDeleteShader(fragmentShader);
-
-        System.out.println("Shader program loaded successfully!");
+    private static int link(int... shaders) {
+        int program = glCreateProgram();
+        for (int shader : shaders) {
+            glAttachShader(program, shader);
+        }
+        glLinkProgram(program);
+        if (glGetProgrami(program, GL_LINK_STATUS) == GL_FALSE) {
+            throw new RuntimeException("Shader program link error:\n" + glGetProgramInfoLog(program));
+        }
+        for (int shader : shaders) {
+            glDetachShader(program, shader);
+            glDeleteShader(shader);
+        }
+        return program;
     }
 
     public void bind() {
@@ -63,58 +69,67 @@ public class Shader {
         glUseProgram(0);
     }
 
-    // Передаёт матрицу 4x4 в uniform-переменную шейдера. false — не транспонировать:
-    // JOML хранит матрицу по столбцам, как этого и ждёт OpenGL.
-    public void setMatrix4(String name, Matrix4fc matrix) {
-        int location = glGetUniformLocation(shaderProgram, name);
-
-        // Буфер во временной памяти стека — не создаём мусор для сборщика на каждый кадр.
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            FloatBuffer buffer = stack.mallocFloat(16);
-            matrix.get(buffer);
-            glUniformMatrix4fv(location, false, buffer);
-        }
+    public int program() {
+        return shaderProgram;
     }
 
     public void setInt(String name, int value) {
-        glUniform1i(glGetUniformLocation(shaderProgram, name), value);
+        glUniform1i(location(name), value);
     }
 
     public void setFloat(String name, float value) {
-        glUniform1f(glGetUniformLocation(shaderProgram, name), value);
+        glUniform1f(location(name), value);
     }
 
     public void setVector3f(String name, Vector3f value) {
-        glUniform3f(glGetUniformLocation(shaderProgram, name), value.x, value.y, value.z);
+        glUniform3f(location(name), value.x, value.y, value.z);
+    }
+
+    public void setVector3f(String name, float x, float y, float z) {
+        glUniform3f(location(name), x, y, z);
+    }
+
+    public void setVector2f(String name, float x, float y) {
+        glUniform2f(location(name), x, y);
+    }
+
+    public void setIvec2(String name, int x, int y) {
+        glUniform2i(location(name), x, y);
+    }
+
+    // Передаёт матрицу 4x4. false — не транспонировать: JOML хранит матрицу
+    // по столбцам, как этого и ждёт OpenGL.
+    public void setMatrix4(String name, Matrix4fc matrix) {
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            FloatBuffer buffer = stack.mallocFloat(16);
+            matrix.get(buffer);
+            glUniformMatrix4fv(location(name), false, buffer);
+        }
+    }
+
+    // Передаёт матрицу 3x3 (например, normal-матрицу для освещения).
+    public void setMatrix3(String name, Matrix3f matrix) {
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            FloatBuffer buffer = stack.mallocFloat(9);
+            matrix.get(buffer);
+            glUniformMatrix3fv(location(name), false, buffer);
+        }
+    }
+
+    private int location(String name) {
+        return glGetUniformLocation(shaderProgram, name);
     }
 
     public void cleanup() {
         glDeleteProgram(shaderProgram);
     }
 
-    private void checkCompile(int shader) {
-        if (glGetShaderi(shader, GL_COMPILE_STATUS) == GL_FALSE) {
-            throw new RuntimeException(
-                    glGetShaderInfoLog(shader)
-            );
-        }
-    }
-    private void checkLink(int program) {
-        if (glGetProgrami(program, GL_LINK_STATUS) == GL_FALSE) {
-            throw new RuntimeException(
-                    glGetProgramInfoLog(program)
-            );
-        }
-    }
-
-    private String readShader(String path) throws IOException {
-        try (var stream = getClass().getResourceAsStream(path)) {
+    private static String readShader(String path) throws IOException {
+        try (var stream = Shader.class.getResourceAsStream(path)) {
             if (stream == null) {
                 throw new IOException("Shader not found: " + path);
             }
-
-            return new String(stream.readAllBytes(),
-                    java.nio.charset.StandardCharsets.UTF_8);
+            return new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         }
     }
 }
