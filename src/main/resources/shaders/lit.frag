@@ -1,6 +1,7 @@
 #version 460 core
 
 in vec3 vWorldPos;
+in vec3 vNormal;
 in vec2 vTexCoord;
 
 out vec4 FragColor;
@@ -46,15 +47,8 @@ vec3 applyPalette(vec3 c, int index) {
 void main()
 {
     vec3 base = uHasTexture == 1 ? texture(uTexture, vTexCoord).rgb : uColor;
+    vec3 N = normalize(vNormal);
     vec3 V = normalize(uCameraPos - vWorldPos);
-
-    // Сглаженная нормаль из производных мировой позиции по экрану — даёт плавное
-    // освещение независимо от нормалей модели (убирает фасеточную закраску и рваные стыки).
-    vec3 N = normalize(cross(dFdx(vWorldPos), dFdy(vWorldPos)));
-    // Ориентируем наружу (к камере), не полагаясь на намотку граней модели.
-    if (dot(N, V) < 0.0) {
-        N = -N;
-    }
 
     // Фоновое освещение.
     vec3 result = uAmbient * base;
@@ -68,7 +62,8 @@ void main()
 
         // Полувектор между L и V: блик считается по нему, это и есть вариант Блинна.
         vec3 H = normalize(L + V);
-        float spec = pow(max(dot(N, H), 0.0), uShininess);
+        // max(shininess,1) защищает от pow(0,0)=NaN (glTF часто отдаёт shininess=0).
+        float spec = pow(max(dot(N, H), 0.0), max(uShininess, 1.0));
 
         // Затухание по расстоянию: точечный источник должен слабеть с дистанцией.
         float attenuation = 1.0 / (1.0 + 0.08 * dist * dist);

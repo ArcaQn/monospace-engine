@@ -6,11 +6,15 @@ import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.*;
 import org.lwjgl.system.*;
 
+import java.awt.image.BufferedImage;
+import java.io.File;
 import java.io.IOException;
 import java.nio.*;
 import java.nio.file.*;
 import java.util.ArrayList;
 import java.util.List;
+
+import javax.imageio.ImageIO;
 
 import static org.lwjgl.glfw.Callbacks.*;
 import static org.lwjgl.glfw.GLFW.*;
@@ -44,6 +48,9 @@ public class Window {
     // чтобы запуск по таймауту не зависал навсегда. Не меняет поведение без этого параметра.
     private final boolean smokeTest = Boolean.getBoolean("monospace.smoke");
 
+    // Отладочный скриншот: с -Dmonospace.screenshot=путь.png сохраняется кадр (для диагностики).
+    private final String screenshotPath = System.getProperty("monospace.screenshot");
+
     // Зазор между моделями в ряду (в мировых единицах).
     private static final float MODEL_GAP = 2.0f;
 
@@ -65,7 +72,7 @@ public class Window {
     private boolean asciiMode = Boolean.parseBoolean(System.getProperty("monospace.ascii", "true"));
     // Размер ячейки ASCII в пикселях: Z уменьшает, X увеличивает (с ограничением).
     private int cellSize = 16;
-    private static final int MIN_CELL = 2;
+    private static final int MIN_CELL = 16;
     private static final int MAX_CELL = 64;
 
     // FBO для рендера сцены в ASCII-режиме и его размер.
@@ -265,11 +272,11 @@ public class Window {
     // Собирает сцену: подхватывает все модели из папки models/ и раскладывает их
     // в ряд, плюс светящийся объект для демонстрации излучения.
     private void buildScene() {
-        // Базовое окружение: ambient и пара точечных ламп, чтобы освещение было видно.
-        // Интенсивность компенсирует затухание по расстоянию (см. lit.frag).
-        scene.setAmbient(0.30f, 0.30f, 0.34f);
-        scene.add(new Light(6.0f, 8.0f, 4.0f, 1.0f, 0.98f, 0.95f, 10.0f)); // основной тёплый
-        scene.add(new Light(-5.0f, 3.0f, -3.0f, 0.5f, 0.6f, 1.0f, 4.0f));   // холодная подсветка
+        // Окружение: ambient + две лампы СПЕРЕДИ (со стороны камеры), чтобы видимая
+        // часть модели была освещена равномерно, а не «справа ярко, слева чёрное».
+        scene.setAmbient(0.25f, 0.25f, 0.30f);
+        scene.add(new Light(4.0f, 5.0f, 5.0f, 1.0f, 0.98f, 0.95f, 3.0f));  // тёплый спереди-справа
+        scene.add(new Light(-4.0f, 3.0f, 5.0f, 0.6f, 0.65f, 1.0f, 1.5f));  // холодный спереди-слева
 
         List<LoadedModel> models = loadAllModels(findModelFiles());
 
@@ -469,6 +476,11 @@ public class Window {
 
             render();
 
+            // Отладочный скриншот на 3-м кадре.
+            if (screenshotPath != null && frameCount == 2) {
+                saveScreenshot(screenshotPath);
+            }
+
             glfwSwapBuffers(window);
             glfwPollEvents();
 
@@ -554,6 +566,7 @@ public class Window {
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
         screenShader.setInt("uTexture", 0);
+        screenShader.setInt("uPaletteIndex", paletteIndex);
         GL30.glBindVertexArray(fullscreenVao);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
         GL30.glBindVertexArray(0);
@@ -636,6 +649,33 @@ public class Window {
     // 1, если клавиша зажата, иначе 0.
     private int pressed(int key) {
         return keys[key] ? 1 : 0;
+    }
+
+    // Сохраняет текущий кадр в PNG (для отладки «вслепую»).
+    private void saveScreenshot(String path) {
+        int w = framebufferWidth;
+        int h = framebufferHeight;
+        ByteBuffer pixels = memAlloc(w * h * 4);
+        try {
+            glReadBuffer(GL_BACK);
+            glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+            BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    int i = (y * w + x) * 4;
+                    int r = pixels.get(i) & 0xFF;
+                    int g = pixels.get(i + 1) & 0xFF;
+                    int b = pixels.get(i + 2) & 0xFF;
+                    image.setRGB(x, h - 1 - y, (0xFF << 24) | (r << 16) | (g << 8) | b);
+                }
+            }
+            ImageIO.write(image, "png", new File(path));
+            System.out.println("Screenshot saved: " + path);
+        } catch (IOException e) {
+            System.err.println("Failed to save screenshot: " + e.getMessage());
+        } finally {
+            memFree(pixels);
+        }
     }
 
     // В полёте прячем и захватываем курсор, в редакторе возвращаем обычную стрелку.

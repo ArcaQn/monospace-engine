@@ -17,7 +17,10 @@ import java.nio.IntBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 import static org.lwjgl.assimp.Assimp.aiGetErrorString;
 import static org.lwjgl.assimp.Assimp.aiGetMaterialColor;
@@ -58,6 +61,21 @@ public class ModelLoader {
         String name = file.getFileName().toString();
         int dot = name.lastIndexOf('.');
         return dot >= 0 && SUPPORTED_EXTENSIONS.contains(name.substring(dot).toLowerCase());
+    }
+
+    // Минимальные/максимальные координаты всех вершин модели (для диагностики масштаба).
+    private static float[] modelBounds(Model model) {
+        float minX = Float.POSITIVE_INFINITY, minY = Float.POSITIVE_INFINITY, minZ = Float.POSITIVE_INFINITY;
+        float maxX = Float.NEGATIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY, maxZ = Float.NEGATIVE_INFINITY;
+        for (MeshData data : model.meshes) {
+            for (int i = 0; i < data.positions.length; i += 3) {
+                float x = data.positions[i], y = data.positions[i + 1], z = data.positions[i + 2];
+                minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+                minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+                minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
+            }
+        }
+        return new float[] {minX, minY, minZ, maxX, maxY, maxZ};
     }
 
     public static Model load(String path) {
@@ -196,41 +214,76 @@ public class ModelLoader {
         int vertexCount = aiMesh.mNumVertices();
         AIVector3D.Buffer positions = aiMesh.mVertices();
 
-        float[] posArray = new float[vertexCount * 3];
+        float[] rawPos = new float[vertexCount * 3];
         for (int i = 0; i < vertexCount; i++) {
             AIVector3D v = positions.get(i);
-            posArray[i * 3] = v.x();
-            posArray[i * 3 + 1] = v.y();
-            posArray[i * 3 + 2] = v.z();
+            rawPos[i * 3] = v.x();
+            rawPos[i * 3 + 1] = v.y();
+            rawPos[i * 3 + 2] = v.z();
+        }
+
+        // Сырые UV (первый набор).
+        float[] rawUv = null;
+        AIVector3D.Buffer uvs = aiMesh.mTextureCoords(0);
+        if (uvs != null) {
+            rawUv = new float[vertexCount * 2];
+            for (int i = 0; i < vertexCount; i++) {
+                AIVector3D uv = uvs.get(i);
+                rawUv[i * 2] = uv.x();
+                rawUv[i * 2 + 1] = uv.y();
+            }
         }
 
         // Индексы: после триангуляции каждая грань — треугольник из трёх индексов.
         AIFace.Buffer faces = aiMesh.mFaces();
-        int[] indices = new int[aiMesh.mNumFaces() * 3];
-        for (int f = 0; f < aiMesh.mNumFaces(); f++) {
-            IntBuffer faceIndices = faces.get(f).mIndices();
-            indices[f * 3] = faceIndices.get(0);
-            indices[f * 3 + 1] = faceIndices.get(1);
-            indices[f * 3 + 2] = faceIndices.get(2);
+        int faceCount = aiMesh.mNumFaces();
+        int[] rawIndices = new int[faceCount * 3];
+        for (int f = 0; f < faceCount; f++) {
+            IntBuffer fi = faces.get(f).mIndices();
+            rawIndices[f * 3] = fi.get(0);
+            rawIndices[f * 3 + 1] = fi.get(1);
+            rawIndices[f * 3 + 2] = fi.get(2);
         }
 
-        // Сглаженные нормали считаем сами из геометрии — иначе на стыках граней
-        // получаются резкие «чёрно-яркие» перепады (фасеточная закраска).
-        float[] normalArray = computeSmoothNormals(posArray, indices);
-
-        // UV: используем первый набор текстурных координат.
-        float[] uvArray = null;
-        AIVector3D.Buffer uvs = aiMesh.mTextureCoords(0);
-        if (uvs != null) {
-            uvArray = new float[vertexCount * 2];
-            for (int i = 0; i < vertexCount; i++) {
-                AIVector3D uv = uvs.get(i);
-                uvArray[i * 2] = uv.x();
-                uvArray[i * 2 + 1] = uv.y();
+        // Склеиваем вершины по позиции: иначе у моделей с «расколотыми» по граням
+        // вершинами нельзя получить плавное освещение. UV берём от первого вхождения.
+        Map<String, Integer> weld = new HashMap<>();
+        java.util.List<Float> weldedPos = new java.util.ArrayList<>();
+        java.util.List<Float> weldedUv = new java.util.ArrayList<>();
+        int[] remapped = new int[rawIndices.length];
+        for (int i = 0; i < rawIndices.length; i++) {
+            int old = rawIndices[i];
+            float x = rawPos[old * 3], y = rawPos[old * 3 + 1], z = rawPos[old * 3 + 2];
+            String key = String.format(Locale.ROOT, "%.4f,%.4f,%.4f", x, y, z);
+            Integer idx = weld.get(key);
+            if (idx == null) {
+                idx = weldedPos.size() / 3;
+                weld.put(key, idx);
+                weldedPos.add(x);
+                weldedPos.add(y);
+                weldedPos.add(z);
+                if (rawUv != null) {
+                    weldedUv.add(rawUv[old * 2]);
+                    weldedUv.add(rawUv[old * 2 + 1]);
+                }
             }
+            remapped[i] = idx;
         }
 
-        return new MeshData(posArray, normalArray, uvArray, indices);
+        float[] posArray = toFloatArray(weldedPos);
+        float[] uvArray = rawUv != null ? toFloatArray(weldedUv) : null;
+        // Сглаженные нормали по склеенным вершинам.
+        float[] normalArray = computeSmoothNormals(posArray, remapped);
+
+        return new MeshData(posArray, normalArray, uvArray, remapped);
+    }
+
+    private static float[] toFloatArray(java.util.List<Float> list) {
+        float[] arr = new float[list.size()];
+        for (int i = 0; i < arr.length; i++) {
+            arr[i] = list.get(i);
+        }
+        return arr;
     }
 
     // Усредняет нормали граней по вершинам — получаются плавные (сглаженные) нормали.

@@ -17,7 +17,7 @@ import org.lwjgl.opengl.GL11;
  */
 public class GlyphAtlas {
     public static final String CHARS = ".:-=+*#%@";
-    private static final int GLYPH_SIZE = 32;
+    private static final int GLYPH_SIZE = 16;
 
     private final Texture texture;
 
@@ -41,10 +41,11 @@ public class GlyphAtlas {
         BufferedImage image = new BufferedImage(width, GLYPH_SIZE, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = image.createGraphics();
         try {
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            // Без сглаживания — чёткие «пиксельные» глифы, как в терминале.
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
             g.setColor(Color.WHITE);
-            g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, GLYPH_SIZE - 10));
+            g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, GLYPH_SIZE - 4));
             FontMetrics metrics = g.getFontMetrics();
             for (int i = 0; i < CHARS.length(); i++) {
                 String s = String.valueOf(CHARS.charAt(i));

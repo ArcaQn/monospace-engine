@@ -65,7 +65,8 @@ public class Material {
     }
 
     public Material setShininess(float shininess) {
-        this.shininess = shininess;
+        // Минимум 1: иначе pow(x, 0) в шейдере даёт NaN на поверхностях, перпендикулярных полувектору.
+        this.shininess = Math.max(1.0f, shininess);
         return this;
     }
 
