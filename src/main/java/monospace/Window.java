@@ -1,7 +1,5 @@
 package monospace;
 
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.lwjgl.*;
 import org.lwjgl.glfw.*;
@@ -60,9 +58,7 @@ public class Window {
     // Максимум точечных источников, передаваемых в шейдер.
     private static final int MAX_LIGHTS = 8;
 
-    // Вспомогательные матрицы/векторы, чтобы не выделять память в каждом кадре.
-    private final Matrix4f normalSource = new Matrix4f();
-    private final Matrix3f normalMatrix = new Matrix3f();
+    // Вспомогательный вектор, чтобы не выделять память в каждом кадре.
     private final Vector3f lightPosition = new Vector3f();
 
     // Режимы отображения: ASCII — основной, полигональный — служебный (F2).
@@ -578,10 +574,7 @@ public class Window {
             if (!object.visible() || object.mesh() == null || object.material() == null) {
                 return;
             }
-            normalSource.set(object.worldMatrix());
-            normalSource.normal(normalMatrix); // обратная транспонированная верхней 3x3
             shader.setMatrix4("uModel", object.worldMatrix());
-            shader.setMatrix3("uNormalMatrix", normalMatrix);
             object.material().apply(shader);
             object.mesh().draw();
         });

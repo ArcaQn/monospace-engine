@@ -1,7 +1,6 @@
 #version 460 core
 
 in vec3 vWorldPos;
-in vec3 vNormal;
 in vec2 vTexCoord;
 
 out vec4 FragColor;
@@ -47,8 +46,12 @@ vec3 applyPalette(vec3 c, int index) {
 void main()
 {
     vec3 base = uHasTexture == 1 ? texture(uTexture, vTexCoord).rgb : uColor;
-    vec3 N = normalize(vNormal);
     vec3 V = normalize(uCameraPos - vWorldPos);
+
+    // Сглаженная нормаль из производных мировой позиции по экрану — даёт плавное
+    // освещение независимо от нормалей модели (убирает фасеточную закраску и рваные стыки).
+    vec3 N = normalize(cross(dFdx(vWorldPos), dFdy(vWorldPos)));
+    if (!gl_FrontFacing) N = -N;
 
     // Фоновое освещение.
     vec3 result = uAmbient * base;
