@@ -8,8 +8,6 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.File;
 
-import org.lwjgl.opengl.GL11;
-
 /**
  * Генерирует атлас символов для ASCII-рендеринга через java.awt:
  * одна строка из 10 глифов ". : - = + * # % @" (от «светлого» к «плотному»),
@@ -18,7 +16,7 @@ import org.lwjgl.opengl.GL11;
  */
 public class GlyphAtlas {
     public static final String CHARS = ".:-=+*#%@";
-    private static final int GLYPH_SIZE = 16;
+    private static final int GLYPH_SIZE = 64;
 
     private final Texture texture;
 
@@ -66,11 +64,11 @@ public class GlyphAtlas {
         BufferedImage image = new BufferedImage(width, GLYPH_SIZE, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = image.createGraphics();
         try {
-            // Без сглаживания — чёткие «пиксельные» глифы, как в терминале.
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
-            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
+            // Со сглаживанием — гладкие, не пиксельные глифы.
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g.setColor(Color.WHITE);
-            g.setFont(loadFont(GLYPH_SIZE - 4));
+            g.setFont(loadFont(GLYPH_SIZE - 16));
             FontMetrics metrics = g.getFontMetrics();
             for (int i = 0; i < CHARS.length(); i++) {
                 String s = String.valueOf(CHARS.charAt(i));
@@ -96,9 +94,7 @@ public class GlyphAtlas {
                 rgba[i + 3] = (byte) (argb >> 24 & 0xFF);
             }
         }
-        Texture texture = Texture.fromRgba(width, GLYPH_SIZE, rgba);
-        // NEAREST — чтобы соседние глифы не «растекались» друг в друга при фильтрации.
-        texture.setFilters(GL11.GL_NEAREST, GL11.GL_NEAREST);
-        return texture;
+        // Мип-уровни + линейная фильтрация дают гладкое уменьшение глифов на любой клетке.
+        return Texture.fromRgba(width, GLYPH_SIZE, rgba);
     }
 }
