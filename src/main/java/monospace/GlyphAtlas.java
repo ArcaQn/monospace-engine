@@ -17,6 +17,9 @@ import java.io.File;
 public class GlyphAtlas {
     public static final String CHARS = ".:-=+*#%@";
     private static final int GLYPH_SIZE = 64;
+    // Внутренний отступ ячейки: штрихи не касаются границ, поэтому при билинейной
+    // фильтрации символ не «протекает» из соседней ячейки атласа.
+    private static final int GLYPH_MARGIN = 4;
 
     private final Texture texture;
 
@@ -68,7 +71,7 @@ public class GlyphAtlas {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g.setColor(Color.WHITE);
-            g.setFont(loadFont(GLYPH_SIZE - 8).deriveFont(Font.BOLD));
+            g.setFont(loadFont(GLYPH_SIZE - GLYPH_MARGIN * 2).deriveFont(Font.BOLD));
             FontMetrics metrics = g.getFontMetrics();
             for (int i = 0; i < CHARS.length(); i++) {
                 String s = String.valueOf(CHARS.charAt(i));
@@ -94,7 +97,9 @@ public class GlyphAtlas {
                 rgba[i + 3] = (byte) (argb >> 24 & 0xFF);
             }
         }
-        // Мип-уровни + линейная фильтрация дают гладкое уменьшение глифов на любой клетке.
-        return Texture.fromRgba(width, GLYPH_SIZE, rgba);
+        Texture texture = Texture.fromRgba(width, GLYPH_SIZE, rgba);
+        // Линейная фильтрация без мипмапов: мип-уровни смешивали бы соседние глифы.
+        texture.setFilters(org.lwjgl.opengl.GL11.GL_LINEAR, org.lwjgl.opengl.GL11.GL_LINEAR);
+        return texture;
     }
 }

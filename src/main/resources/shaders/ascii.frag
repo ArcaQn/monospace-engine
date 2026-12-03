@@ -45,11 +45,16 @@ void main()
     int idx = int(clamp(lumBright, 0.0, 0.9999) * GLYPH_COUNT);
 
     // Глиф из атласа; alpha — маска символа.
-    vec2 glyphUv = vec2((float(idx) + local.x) / GLYPH_COUNT, local.y);
+    // Небольшой отступ от границ ячейки атласа: билинейная фильтрация не должна
+    // захватывать соседний символ (иначе глифы «накладываются» друг на друга).
+    float inset = 0.5 / 64.0;
+    vec2 localClamped = clamp(local, inset, 1.0 - inset);
+    vec2 glyphUv = vec2((float(idx) + localClamped.x) / GLYPH_COUNT, localClamped.y);
     float glyph = texture(uGlyphs, glyphUv).a;
 
     vec3 color = applyPalette(avg, uPaletteIndex);
-    // Символ + лёгкая подложка: так средняя яркость ячейки близка к полигональному режиму.
-    float mask = clamp(uBackground + glyph * uGlyphGain, 0.0, 1.0);
+    // Фона нет (эстетика ASCII), поэтому штрих делаем максимально ярким:
+    // усиление маски «утолщает» сглаженные края символа.
+    float mask = clamp(glyph * uGlyphGain, 0.0, 1.0);
     FragColor = vec4(color * mask * uExposure, 1.0);
 }
