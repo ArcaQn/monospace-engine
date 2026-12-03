@@ -17,6 +17,8 @@ uniform float uExposure;    // общая яркость после композ
 
 #include "palette.glsl"
 
+const vec3 LUMA = vec3(0.299, 0.587, 0.114);
+
 void main()
 {
     // Сетка строится по разрешению ОКНА, а не текстуры: иначе при несовпадении
@@ -32,29 +34,37 @@ void main()
     // LOD на единицу меньше «идеального»: так края объекта не размываются в фон.
     float lod = max(log2(cellPx.x) - 1.0, 0.0);
     vec2 cellCenterUv = (cell + 0.5) / cellCount;
-    vec3 avg = textureLod(uScene, cellCenterUv, lod).rgb;
+    vec3 center = textureLod(uScene, cellCenterUv, lod).rgb;
 
-    // Края силуэта: ячейка частично закрыта фоном, и среднее «съедало» контур.
-    // Берём максимум по четырём точкам внутри ячейки — символ остаётся на месте,
-    // пока объект занимает хоть часть клетки.
+    // Дополнительные точки внутри ячейки — для сохранения силуэта на краях.
     vec2 off = 0.25 / cellCount;
     vec3 q1 = textureLod(uScene, cellCenterUv + vec2(-off.x, -off.y), lod).rgb;
     vec3 q2 = textureLod(uScene, cellCenterUv + vec2( off.x, -off.y), lod).rgb;
     vec3 q3 = textureLod(uScene, cellCenterUv + vec2(-off.x,  off.y), lod).rgb;
     vec3 q4 = textureLod(uScene, cellCenterUv + vec2( off.x,  off.y), lod).rgb;
-    avg = max(avg, max(max(q1, q2), max(q3, q4)));
 
-    float lum = dot(avg, vec3(0.299, 0.587, 0.114));
+    // Самая яркая из пяти точек нужна только для проверки «есть ли тут объект»:
+    // так край силуэта не «выедается» фоном.
+    float bestLum = dot(center, LUMA);
+    vec3 candidates[4] = vec3[4](q1, q2, q3, q4);
+    for (int i = 0; i < 4; i++) {
+        bestLum = max(bestLum, dot(candidates[i], LUMA));
+    }
 
-    // Пустота (чёрный фон) — без символа. Фон очищается строго в чёрный,
-    // поэтому любой заметный цвет в ячейке означает объект.
-    if (lum < 0.015) {
+    // Для самого символа и его цвета берём центральную точку — она честно
+    // описывает эту ячейку, поэтому грани остаются различимыми.
+    float lum = dot(center, LUMA);
+
+    // Пустота (чёрный фон) — без символа. Проверяем по самой яркой точке ячейки:
+    // так край силуэта не «выедается» фоном.
+    if (bestLum < 0.015) {
         FragColor = vec4(0.0, 0.0, 0.0, 1.0);
         return;
     }
 
-    // Гамма-коррекция яркости: осветляет затемнённые участки, грани становятся видны.
-    float lumBright = pow(min(lum, 1.0), 0.7);
+    // Гамма-коррекция: слегка осветляет тени, но оставляет заметную разницу
+    // между гранями (при 0.7 весь диапазон сжимался к плотным символам).
+    float lumBright = pow(min(lum, 1.0), 0.85);
     int idx = int(clamp(lumBright, 0.0, 0.9999) * uGlyphCount);
 
     // Глиф из атласа; alpha — маска символа.
@@ -64,7 +74,7 @@ void main()
     vec2 glyphUv = vec2((float(idx) + local.x) / uGlyphCount, local.y);
     float glyph = textureLod(uGlyphs, glyphUv, glyphLod).a;
 
-    vec3 color = applyPalette(avg, uPaletteIndex);
+    vec3 color = applyPalette(center, uPaletteIndex);
     // Фона нет (эстетика ASCII), поэтому штрих делаем максимально ярким:
     // усиление маски «утолщает» сглаженные края символа.
     float mask = clamp(glyph * uGlyphGain, 0.0, 1.0);
