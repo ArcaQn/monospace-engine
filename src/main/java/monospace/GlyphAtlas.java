@@ -75,7 +75,7 @@ public class GlyphAtlas {
     // и по высоте (ascent + descent), и по ширине. Иначе высокие глифы обрезаются.
     private static Font fitFont(Graphics2D g, int usable) {
         int size = usable;
-        Font font = loadFont(size).deriveFont(Font.BOLD);
+        Font font = loadFont(size);
         while (size > 6) {
             FontMetrics m = g.getFontMetrics(font);
             boolean fitsHeight = m.getAscent() + m.getDescent() <= usable;
@@ -84,7 +84,7 @@ public class GlyphAtlas {
                 break;
             }
             size--;
-            font = loadFont(size).deriveFont(Font.BOLD);
+            font = loadFont(size);
         }
         return font;
     }

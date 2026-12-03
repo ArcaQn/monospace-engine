@@ -80,9 +80,9 @@ public class Window {
 
     // Яркость ASCII подбирается под полигональный режим: символ покрывает не всю
     // ячейку, поэтому маску усиливаем и добавляем лёгкую подложку.
-    private static final float GLYPH_GAIN = 1.8f;
+    private static final float GLYPH_GAIN = 1.25f;
     private static final float GLYPH_BACKGROUND = 0.0f;
-    private static final float ASCII_EXPOSURE = 1.5f;
+    private static final float ASCII_EXPOSURE = 1.9f;
 
     // FBO для рендера сцены в ASCII-режиме и его размер.
     private Framebuffer framebuffer;

@@ -29,14 +29,27 @@ void main()
     vec2 local = fract(uv * cellCount);
 
     // Средняя яркость ячейки: мип-уровень, где ячейка занимает ~ один тексель.
-    float lod = max(log2(uCellSize), 0.0);
+    // LOD на единицу меньше «идеального»: так края объекта не размываются в фон.
+    float lod = max(log2(uCellSize) - 1.0, 0.0);
     vec2 cellCenterUv = (cell + 0.5) / cellCount;
     vec3 avg = textureLod(uScene, cellCenterUv, lod).rgb;
+
+    // Края силуэта: ячейка частично закрыта фоном, и среднее «съедало» контур.
+    // Берём максимум по четырём точкам внутри ячейки — символ остаётся на месте,
+    // пока объект занимает хоть часть клетки.
+    vec2 off = 0.25 / cellCount;
+    vec3 q1 = textureLod(uScene, cellCenterUv + vec2(-off.x, -off.y), lod).rgb;
+    vec3 q2 = textureLod(uScene, cellCenterUv + vec2( off.x, -off.y), lod).rgb;
+    vec3 q3 = textureLod(uScene, cellCenterUv + vec2(-off.x,  off.y), lod).rgb;
+    vec3 q4 = textureLod(uScene, cellCenterUv + vec2( off.x,  off.y), lod).rgb;
+    avg = max(avg, max(max(q1, q2), max(q3, q4)));
 
     float lum = dot(avg, vec3(0.299, 0.587, 0.114));
 
     // Пустота (очень тёмный фон) — без символа, просто чёрный.
-    if (lum < 0.05) {
+    // Порог низкий: у краёв объекта ячейка частично закрыта фоном, и её средняя
+    // яркость мала — с высоким порогом силуэт «выедался» по краям.
+    if (lum < 0.015) {
         FragColor = vec4(0.0, 0.0, 0.0, 1.0);
         return;
     }
