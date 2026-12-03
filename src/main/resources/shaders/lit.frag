@@ -1,8 +1,8 @@
 #version 460 core
 
 in vec3 vWorldPos;
-in vec3 vNormal;
 in vec2 vTexCoord;
+in vec4 vLightSpacePos;
 
 out vec4 FragColor;
 
@@ -23,25 +23,41 @@ uniform vec3 uLightPositions[MAX_LIGHTS];
 uniform vec3 uLightColors[MAX_LIGHTS];
 uniform float uLightIntensities[MAX_LIGHTS];
 
+// Направленный свет с картой теней
+uniform int uShadowEnabled;
+uniform vec3 uSunDirection;   // куда светит солнце
+uniform vec3 uSunColor;
+uniform float uSunIntensity;
+uniform sampler2D uShadowMap;
+
 uniform int uPaletteIndex;
 
-// Цветовые палитры. 0 — выключена (обычные цвета), дальше по циклу F4.
-vec3 applyPalette(vec3 c, int index) {
-    if (index == 1) {                       // чёрно-белая
-        float g = dot(c, vec3(0.299, 0.587, 0.114));
-        return vec3(g);
+#include "palette.glsl"
+
+// Мягкая тень: PCF 3x3 — 9 выборок из карты глубины, дают сглаженный край.
+float sunShadow(vec3 N) {
+    if (uShadowEnabled == 0) {
+        return 1.0;
     }
-    if (index == 2) {                       // тёплая (сепия)
-        return vec3(c.r, c.g * 0.62, c.b * 0.28);
+    vec3 proj = vLightSpacePos.xyz / vLightSpacePos.w;
+    proj = proj * 0.5 + 0.5;            // NDC [-1..1] -> UV [0..1]
+    if (proj.z > 1.0) {
+        return 1.0;                      // за дальней плоскостью света тени нет
     }
-    if (index == 3) {                       // холодная (синяя)
-        return vec3(c.r * 0.4, c.g * 0.75, c.b);
+
+    vec3 L = normalize(-uSunDirection);
+    // Смещение по нормали: поверхности под углом к свету сильнее страдают от акне.
+    float bias = max(0.0035 * (1.0 - dot(N, L)), 0.0007);
+
+    vec2 texel = 1.0 / vec2(textureSize(uShadowMap, 0));
+    float shadow = 0.0;
+    for (int x = -1; x <= 1; x++) {
+        for (int y = -1; y <= 1; y++) {
+            float depth = texture(uShadowMap, proj.xy + vec2(x, y) * texel).r;
+            shadow += (proj.z - bias > depth) ? 0.0 : 1.0;
+        }
     }
-    if (index == 4) {                       // зелёный люминофор (старый монитор)
-        float g = dot(c, vec3(0.299, 0.587, 0.114));
-        return vec3(g * 0.25, g, g * 0.25);
-    }
-    return c;
+    return shadow / 9.0;
 }
 
 void main()
@@ -59,15 +75,24 @@ void main()
     // Фоновое освещение.
     vec3 result = uAmbient * base;
 
-    // Диффузный и бликовый свет по Блинну—Фонгу.
+    // Направленный свет (солнце) — единственный источник теней.
+    vec3 L = normalize(-uSunDirection);
+    float sunDiff = max(dot(N, L), 0.0);
+    vec3 sunH = normalize(L + V);
+    float sunSpec = pow(max(dot(N, sunH), 0.0), max(uShininess, 1.0));
+    float shadow = sunShadow(N);
+    vec3 sunTerm = uSunColor * uSunIntensity * shadow;
+    result += base * sunDiff * sunTerm;
+    result += uSpecular * sunSpec * sunTerm;
+
+    // Точечные источники (без теней): заполняющий свет сцены.
     for (int i = 0; i < uLightCount && i < MAX_LIGHTS; i++) {
         vec3 toLight = uLightPositions[i] - vWorldPos;
         float dist = length(toLight);
-        vec3 L = toLight / dist;
-        float diff = max(dot(N, L), 0.0);
+        vec3 pointL = toLight / dist;
+        float diff = max(dot(N, pointL), 0.0);
 
-        // Полувектор между L и V: блик считается по нему, это и есть вариант Блинна.
-        vec3 H = normalize(L + V);
+        vec3 H = normalize(pointL + V);
         // max(shininess,1) защищает от pow(0,0)=NaN (glTF часто отдаёт shininess=0).
         float spec = pow(max(dot(N, H), 0.0), max(uShininess, 1.0));
 

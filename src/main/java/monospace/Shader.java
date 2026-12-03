@@ -9,11 +9,11 @@ import org.joml.Vector3f;
 import org.lwjgl.system.MemoryStack;
 
 import static org.lwjgl.opengl.GL20.*;
-import static org.lwjgl.opengl.GL43.GL_COMPUTE_SHADER;
 
 /**
- * Шейдерная программа. Умеет загружать пару «вершинный + фрагментный» и
- * отдельный compute-шейдер (для трассировки лучей).
+ * Шейдерная программа из вершинного и фрагментного шейдера.
+ * Поддерживает простой #include "file.glsl" — общие куски (например, палитры)
+ * подставляются из resources/shaders, чтобы не дублировать код между шейдерами.
  */
 public class Shader {
     private final int shaderProgram;
@@ -22,17 +22,10 @@ public class Shader {
         this.shaderProgram = shaderProgram;
     }
 
-    // Программа из вершинного и фрагментного шейдера.
     public static Shader load(String vertexResource, String fragmentResource) throws IOException {
-        int vertexShader = compile(GL_VERTEX_SHADER, readShader(vertexResource));
-        int fragmentShader = compile(GL_FRAGMENT_SHADER, readShader(fragmentResource));
+        int vertexShader = compile(GL_VERTEX_SHADER, resolveIncludes(readShader(vertexResource)));
+        int fragmentShader = compile(GL_FRAGMENT_SHADER, resolveIncludes(readShader(fragmentResource)));
         return new Shader(link(vertexShader, fragmentShader));
-    }
-
-    // Программа только из compute-шейдера.
-    public static Shader compute(String computeResource) throws IOException {
-        int computeShader = compile(GL_COMPUTE_SHADER, readShader(computeResource));
-        return new Shader(link(computeShader));
     }
 
     private static int compile(int type, String source) {
@@ -61,16 +54,27 @@ public class Shader {
         return program;
     }
 
+    // Подставляет содержимое файлов вместо строк вида #include "palette.glsl".
+    private static String resolveIncludes(String source) throws IOException {
+        StringBuilder result = new StringBuilder();
+        for (String line : source.split("\n")) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("#include") && trimmed.contains("\"")) {
+                String name = trimmed.substring(trimmed.indexOf('"') + 1, trimmed.lastIndexOf('"'));
+                result.append(readShader("/shaders/" + name)).append('\n');
+            } else {
+                result.append(line).append('\n');
+            }
+        }
+        return result.toString();
+    }
+
     public void bind() {
         glUseProgram(shaderProgram);
     }
 
     public void unbind() {
         glUseProgram(0);
-    }
-
-    public int program() {
-        return shaderProgram;
     }
 
     public void setInt(String name, int value) {

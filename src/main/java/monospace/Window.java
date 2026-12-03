@@ -70,6 +70,8 @@ public class Window {
 
     // Режимы отображения: ASCII — основной, полигональный — служебный (F2).
     private boolean asciiMode = Boolean.parseBoolean(System.getProperty("monospace.ascii", "true"));
+    // Тени включены по умолчанию; F3 переключает для наглядного сравнения.
+    private boolean shadowsEnabled = Boolean.parseBoolean(System.getProperty("monospace.shadows", "true"));
     // Размер ячейки ASCII в пикселях: Z уменьшает, X увеличивает (с ограничением).
     private int cellSize = 16;
     private static final int MIN_CELL = 4;
@@ -85,10 +87,12 @@ public class Window {
     private GlyphAtlas glyphAtlas;
     private int fullscreenVao;
 
-    // Трассировка лучей (F3) — дополнительный режим разработчика.
-    private boolean rayTracing = Boolean.parseBoolean(System.getProperty("monospace.raytracing", "false"));
-    private RayTracer rayTracer;
-    private Shader screenShader;
+    // Тени: карта глубины со стороны солнца.
+    private ShadowMap shadowMap;
+    private Shader shadowShader;
+
+    // Список объектов, собираемый один раз за кадр (для теневого прохода и рендера).
+    private final List<GameObject> renderList = new ArrayList<>();
 
     public void run() throws IOException {
         System.out.println("Hello LWJGL " + Version.getVersion() + "!");
@@ -144,9 +148,9 @@ public class Window {
                     if ( (key == GLFW_KEY_X) && (action == GLFW_PRESS || action == GLFW_REPEAT) )
                         cellSize = Math.min(MAX_CELL, cellSize + 1);
 
-                    // F3 — вкл/выкл трассировку лучей (режим разработчика).
+                    // F3 — вкл/выкл тени (для сравнения сцены с тенями и без).
                     if ( key == GLFW_KEY_F3 && action == GLFW_PRESS )
-                        rayTracing = !rayTracing;
+                        shadowsEnabled = !shadowsEnabled;
 
                     // Остальные клавиши храним как состояние: движение считается
                     // в каждом кадре с учётом deltaTime.
@@ -187,9 +191,6 @@ public class Window {
             framebufferHeight = height;
             if (framebuffer != null) {
                 framebuffer.resize(width, height);
-            }
-            if (rayTracer != null) {
-                rayTracer.resize(width, height);
             }
         });
 
@@ -263,10 +264,9 @@ public class Window {
         asciiShader = Shader.load("/shaders/fullscreen.vert", "/shaders/ascii.frag");
         fullscreenVao = GL30.glGenVertexArrays();
 
-        // Трассировка лучей: compute-шейдер + вывод результата через полноэкранный квад.
-        screenShader = Shader.load("/shaders/fullscreen.vert", "/shaders/screen.frag");
-        rayTracer = new RayTracer();
-        rayTracer.resize(framebufferWidth, framebufferHeight);
+        // Тени: шейдер глубины и карта теней.
+        shadowShader = Shader.load("/shaders/shadow.vert", "/shaders/shadow.frag");
+        shadowMap = new ShadowMap();
     }
 
     // Собирает сцену: подхватывает все модели из папки models/ и раскладывает их
@@ -300,6 +300,35 @@ public class Window {
                 .setEmissive(1.0f, 0.1f, 0.05f, 0.5f));
         emissive.transform().setPosition(0.0f, 2.5f, 0.0f).setScale(0.4f, 0.4f, 0.4f);
         scene.add(emissive);
+
+        // Пол: большая горизонтальная плоскость, на которой видны падающие тени.
+        GameObject ground = new GameObject("ground");
+        ground.setMesh(new Mesh(groundMeshData(24.0f)));
+        ground.setMaterial(new Material()
+                .setColor(0.55f, 0.55f, 0.6f)
+                .setTexture(checkerTexture())
+                .setShininess(8.0f));
+        ground.transform().setPosition(0.0f, -1.05f, 0.0f);
+        scene.add(ground);
+    }
+
+    // Плоскость на полу (2 треугольника) с UV, растянутыми по размеру в мировых единицах.
+    private MeshData groundMeshData(float halfSize) {
+        float[] positions = {
+                -halfSize, 0.0f, -halfSize,
+                 halfSize, 0.0f, -halfSize,
+                 halfSize, 0.0f,  halfSize,
+                -halfSize, 0.0f,  halfSize
+        };
+        float tiles = halfSize / 2.0f;
+        float[] uvs = {
+                0.0f, 0.0f,
+                tiles, 0.0f,
+                tiles, tiles,
+                0.0f, tiles
+        };
+        int[] indices = {0, 1, 2, 0, 2, 3};
+        return new MeshData(positions, uvs, indices);
     }
 
     // Находит поддерживаемые файлы моделей в папке (по умолчанию models/,
@@ -383,8 +412,8 @@ public class Window {
         return min <= max ? new float[] {min, max} : new float[] {0f, 0f};
     }
 
-    // Процедурный куб 1x1x1 с нормалями, UV и индексами (по 4 вершины на грань,
-    // чтобы у каждой грани были свои нормаль и текстурные координаты).
+    // Процедурный куб 1x1x1 с UV и индексами (по 4 вершины на грань,
+    // чтобы у каждой грани были свои текстурные координаты).
     private MeshData cubeMeshData() {
         float[] positions = {
                 // передняя грань (z = +0.5)
@@ -399,14 +428,6 @@ public class Window {
                 -0.5f, -0.5f, -0.5f,   0.5f, -0.5f, -0.5f,   0.5f, -0.5f,  0.5f,  -0.5f, -0.5f,  0.5f,
                 // верхняя грань (y = +0.5)
                 -0.5f,  0.5f,  0.5f,   0.5f,  0.5f,  0.5f,   0.5f,  0.5f, -0.5f,  -0.5f,  0.5f, -0.5f
-        };
-        float[] normals = {
-                 0, 0, 1,   0, 0, 1,   0, 0, 1,   0, 0, 1,
-                 0, 0, -1,  0, 0, -1,  0, 0, -1,  0, 0, -1,
-                -1, 0, 0,  -1, 0, 0,  -1, 0, 0,  -1, 0, 0,
-                 1, 0, 0,   1, 0, 0,   1, 0, 0,   1, 0, 0,
-                 0, -1, 0,  0, -1, 0,  0, -1, 0,  0, -1, 0,
-                 0, 1, 0,   0, 1, 0,   0, 1, 0,   0, 1, 0
         };
         float[] uvs = {
                 0, 0,  1, 0,  1, 1,  0, 1,
@@ -424,7 +445,7 @@ public class Window {
                 16, 17, 18,  16, 18, 19,   // нижняя
                 20, 21, 22,  20, 22, 23    // верхняя
         };
-        return new MeshData(positions, normals, uvs, indices);
+        return new MeshData(positions, uvs, indices);
     }
 
     // Процедурная шахматная текстура 128x128 — для проверки пути загрузки текстур.
@@ -501,17 +522,29 @@ public class Window {
         }
     }
 
-    // Разветвляет на трассировку лучей / ASCII / полигональный режим.
-    private void render() {
-        if (rayTracing) {
-            // Трассировка лучей: результат в текстуру, выводим как есть или через ASCII.
-            rayTracer.render(scene, camera);
-            if (asciiMode) {
-                renderAsciiPass(rayTracer.outputTexture(), rayTracer.width(), rayTracer.height());
-            } else {
-                renderScreen(rayTracer.outputTexture());
+    // Собирает видимые объекты сцены в список (один раз за кадр для всех проходов).
+    private void collectRenderList() {
+        renderList.clear();
+        scene.forEach(object -> {
+            if (object.visible() && object.mesh() != null && object.material() != null) {
+                renderList.add(object);
             }
-        } else if (asciiMode) {
+        });
+    }
+
+    // Разветвляет на ASCII и полигональный режимы; оба используют растеризацию.
+    private void render() {
+        collectRenderList();
+
+        // Теневой проход: сцена рисуется с позиции солнца в карту глубины.
+        // После него обязательно восстанавливаем вьюпорт — теневой проход рисовал в 2048×2048.
+        if (shadowsEnabled) {
+            shadowMap.update(scene.sun(), renderList);
+            shadowMap.render(shadowShader, renderList);
+            glViewport(0, 0, framebufferWidth, framebufferHeight);
+        }
+
+        if (asciiMode) {
             // ASCII: сцена в FBO, затем по ячейкам подбираем символы.
             framebuffer.bind();
             glEnable(GL_DEPTH_TEST);
@@ -527,6 +560,7 @@ public class Window {
 
     // Полигональный режим: обычный растеризованный вывод с освещением.
     private void renderPolygon() {
+        glViewport(0, 0, framebufferWidth, framebufferHeight);
         glEnable(GL_DEPTH_TEST);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         renderScene(shader);
@@ -556,24 +590,7 @@ public class Window {
         asciiShader.unbind();
     }
 
-    // Простой вывод текстуры — для результата трассировки лучей в полигональном режиме.
-    private void renderScreen(int texture) {
-        glViewport(0, 0, framebufferWidth, framebufferHeight);
-        glDisable(GL_DEPTH_TEST);
-        glClear(GL_COLOR_BUFFER_BIT);
-
-        screenShader.bind();
-        GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
-        screenShader.setInt("uTexture", 0);
-        screenShader.setInt("uPaletteIndex", paletteIndex);
-        GL30.glBindVertexArray(fullscreenVao);
-        GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
-        GL30.glBindVertexArray(0);
-        screenShader.unbind();
-    }
-
-    // Рисует все видимые объекты сцены с освещением в текущий framebuffer.
+    // Рисует все объекты сцены с освещением в текущий framebuffer.
     private void renderScene(Shader shader) {
         shader.bind();
         shader.setMatrix4("uView", camera.viewMatrix());
@@ -581,16 +598,25 @@ public class Window {
         shader.setVector3f("uAmbient", scene.ambient());
         shader.setVector3f("uCameraPos", camera.position());
         shader.setInt("uPaletteIndex", paletteIndex);
+
+        // Солнце и его карта теней.
+        DirectionalLight sun = scene.sun();
+        shader.setInt("uShadowEnabled", shadowsEnabled ? 1 : 0);
+        shader.setVector3f("uSunDirection", sun.direction);
+        shader.setVector3f("uSunColor", sun.color);
+        shader.setFloat("uSunIntensity", sun.intensity);
+        shader.setMatrix4("uLightViewProjection", shadowMap.lightViewProjection());
+        GL13.glActiveTexture(GL13.GL_TEXTURE2);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, shadowMap.depthTexture());
+        shader.setInt("uShadowMap", 2);
+
         applyLights(shader);
 
-        scene.forEach(object -> {
-            if (!object.visible() || object.mesh() == null || object.material() == null) {
-                return;
-            }
+        for (GameObject object : renderList) {
             shader.setMatrix4("uModel", object.worldMatrix());
             object.material().apply(shader);
             object.mesh().draw();
-        });
+        }
 
         shader.unbind();
     }
@@ -598,22 +624,22 @@ public class Window {
     // Собирает источники света: явные лампы сцены + светящиеся объекты
     // (их мировая позиция, цвет и яркость становятся точечным источником).
     private void applyLights(Shader shader) {
-        int[] index = {0};
+        int index = 0;
 
         for (Light light : scene.lights()) {
-            if (index[0] >= MAX_LIGHTS) break;
-            setLight(shader, index[0]++, light.position, light.color, light.intensity);
+            if (index >= MAX_LIGHTS) break;
+            setLight(shader, index++, light.position, light.color, light.intensity);
         }
 
-        scene.forEach(object -> {
-            if (index[0] >= MAX_LIGHTS) return;
+        for (GameObject object : renderList) {
+            if (index >= MAX_LIGHTS) break;
             Material material = object.material();
-            if (material == null || material.emissiveIntensity() <= 0.0f) return;
+            if (material.emissiveIntensity() <= 0.0f) continue;
             object.worldMatrix().getTranslation(lightPosition);
-            setLight(shader, index[0]++, lightPosition, material.emissiveColor(), material.emissiveIntensity());
-        });
+            setLight(shader, index++, lightPosition, material.emissiveColor(), material.emissiveIntensity());
+        }
 
-        shader.setInt("uLightCount", index[0]);
+        shader.setInt("uLightCount", index);
     }
 
     private void setLight(Shader shader, int i, Vector3f position, Vector3f color, float intensity) {
@@ -706,8 +732,8 @@ public class Window {
         glyphAtlas.destroy();
         shader.cleanup();
         asciiShader.cleanup();
-        screenShader.cleanup();
-        rayTracer.cleanup();
+        shadowShader.cleanup();
+        shadowMap.cleanup();
         GL30.glDeleteVertexArrays(fullscreenVao);
 
         glfwFreeCallbacks(window);

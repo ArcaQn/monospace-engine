@@ -17,10 +17,7 @@ import java.nio.IntBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 
 import static org.lwjgl.assimp.Assimp.aiGetErrorString;
 import static org.lwjgl.assimp.Assimp.aiGetMaterialColor;
@@ -237,82 +234,16 @@ public class ModelLoader {
         // Индексы: после триангуляции каждая грань — треугольник из трёх индексов.
         AIFace.Buffer faces = aiMesh.mFaces();
         int faceCount = aiMesh.mNumFaces();
-        int[] rawIndices = new int[faceCount * 3];
+        int[] indices = new int[faceCount * 3];
         for (int f = 0; f < faceCount; f++) {
             IntBuffer fi = faces.get(f).mIndices();
-            rawIndices[f * 3] = fi.get(0);
-            rawIndices[f * 3 + 1] = fi.get(1);
-            rawIndices[f * 3 + 2] = fi.get(2);
+            indices[f * 3] = fi.get(0);
+            indices[f * 3 + 1] = fi.get(1);
+            indices[f * 3 + 2] = fi.get(2);
         }
 
-        // Склеиваем вершины по позиции: иначе у моделей с «расколотыми» по граням
-        // вершинами нельзя получить плавное освещение. UV берём от первого вхождения.
-        Map<String, Integer> weld = new HashMap<>();
-        java.util.List<Float> weldedPos = new java.util.ArrayList<>();
-        java.util.List<Float> weldedUv = new java.util.ArrayList<>();
-        int[] remapped = new int[rawIndices.length];
-        for (int i = 0; i < rawIndices.length; i++) {
-            int old = rawIndices[i];
-            float x = rawPos[old * 3], y = rawPos[old * 3 + 1], z = rawPos[old * 3 + 2];
-            String key = String.format(Locale.ROOT, "%.4f,%.4f,%.4f", x, y, z);
-            Integer idx = weld.get(key);
-            if (idx == null) {
-                idx = weldedPos.size() / 3;
-                weld.put(key, idx);
-                weldedPos.add(x);
-                weldedPos.add(y);
-                weldedPos.add(z);
-                if (rawUv != null) {
-                    weldedUv.add(rawUv[old * 2]);
-                    weldedUv.add(rawUv[old * 2 + 1]);
-                }
-            }
-            remapped[i] = idx;
-        }
-
-        float[] posArray = toFloatArray(weldedPos);
-        float[] uvArray = rawUv != null ? toFloatArray(weldedUv) : null;
-        // Сглаженные нормали по склеенным вершинам.
-        float[] normalArray = computeSmoothNormals(posArray, remapped);
-
-        return new MeshData(posArray, normalArray, uvArray, remapped);
-    }
-
-    private static float[] toFloatArray(java.util.List<Float> list) {
-        float[] arr = new float[list.size()];
-        for (int i = 0; i < arr.length; i++) {
-            arr[i] = list.get(i);
-        }
-        return arr;
-    }
-
-    // Усредняет нормали граней по вершинам — получаются плавные (сглаженные) нормали.
-    private static float[] computeSmoothNormals(float[] positions, int[] indices) {
-        float[] normals = new float[positions.length];
-        for (int i = 0; i < indices.length; i += 3) {
-            int i0 = indices[i], i1 = indices[i + 1], i2 = indices[i + 2];
-            float ax = positions[i0 * 3], ay = positions[i0 * 3 + 1], az = positions[i0 * 3 + 2];
-            float bx = positions[i1 * 3], by = positions[i1 * 3 + 1], bz = positions[i1 * 3 + 2];
-            float cx = positions[i2 * 3], cy = positions[i2 * 3 + 1], cz = positions[i2 * 3 + 2];
-            float ux = bx - ax, uy = by - ay, uz = bz - az;
-            float vx = cx - ax, vy = cy - ay, vz = cz - az;
-            // Нормаль грани = векторное произведение рёбер (u × v).
-            float nx = uy * vz - uz * vy;
-            float ny = uz * vx - ux * vz;
-            float nz = ux * vy - uy * vx;
-            normals[i0 * 3] += nx; normals[i0 * 3 + 1] += ny; normals[i0 * 3 + 2] += nz;
-            normals[i1 * 3] += nx; normals[i1 * 3 + 1] += ny; normals[i1 * 3 + 2] += nz;
-            normals[i2 * 3] += nx; normals[i2 * 3 + 1] += ny; normals[i2 * 3 + 2] += nz;
-        }
-        for (int i = 0; i < normals.length; i += 3) {
-            float nx = normals[i], ny = normals[i + 1], nz = normals[i + 2];
-            float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
-            if (len > 1e-8f) {
-                normals[i] = nx / len;
-                normals[i + 1] = ny / len;
-                normals[i + 2] = nz / len;
-            }
-        }
-        return normals;
+        // Вершины оставляем как есть: сшивание по позиции ломало бы UV-швы на текстурах,
+        // а нормали больше не нужны — освещение считает плоскую нормаль сам шейдер.
+        return new MeshData(rawPos, rawUv, indices);
     }
 }

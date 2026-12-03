@@ -13,6 +13,8 @@ public class Scene {
     private final List<GameObject> rootObjects = new ArrayList<>();
     private final List<Light> lights = new ArrayList<>();
     private final Vector3f ambient = new Vector3f(0.15f, 0.15f, 0.18f);
+    // Направленный свет («солнце») — источник теней. Всегда есть в сцене.
+    private final DirectionalLight sun = new DirectionalLight();
 
     public void add(GameObject object) {
         rootObjects.add(object);
@@ -29,6 +31,10 @@ public class Scene {
     // Явные источники света (помимо светящихся объектов).
     public List<Light> lights() {
         return lights;
+    }
+
+    public DirectionalLight sun() {
+        return sun;
     }
 
     public void add(Light light) {
