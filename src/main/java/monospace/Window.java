@@ -597,7 +597,6 @@ public class Window {
         asciiShader.setFloat("uGlyphGain", GLYPH_GAIN * smallCellBoost);
         asciiShader.setFloat("uBackground", GLYPH_BACKGROUND);
         asciiShader.setFloat("uExposure", ASCII_EXPOSURE * smallCellBoost);
-        asciiShader.setFloat("uGlyphInset", glyphAtlas.insetUv());
 
         GL30.glBindVertexArray(fullscreenVao);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);

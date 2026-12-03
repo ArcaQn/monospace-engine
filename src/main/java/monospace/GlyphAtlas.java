@@ -8,6 +8,9 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.File;
 
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
+
 import static org.lwjgl.opengl.GL11.GL_LINEAR;
 import static org.lwjgl.opengl.GL11.GL_LINEAR_MIPMAP_LINEAR;
 
@@ -26,7 +29,7 @@ public class GlyphAtlas {
     // 1) штрихи не касаются границ, поэтому билинейная фильтрация и мип-уровни
     //    не «подмешивают» соседний символ (раньше глифы накладывались друг на друга);
     // 2) высокие символы (#, %, @) не обрезаются по краям ячейки.
-    private static final int GLYPH_MARGIN = 16;
+    private static final int GLYPH_MARGIN = 20;
 
     private final Texture texture;
 
@@ -36,11 +39,6 @@ public class GlyphAtlas {
 
     public Texture texture() {
         return texture;
-    }
-
-    // Отступ в UV (доля текстуры): не даём выборке выйти за пределы ячейки.
-    public float insetUv() {
-        return 1.5f / GLYPH_SIZE;
     }
 
     public void destroy() {
@@ -135,6 +133,10 @@ public class GlyphAtlas {
         // Мипмапы дают гладкое уменьшение символа (без «ряби» на мелких размерах),
         // а поле вокруг глифа не даёт уровням смешать соседние символы.
         texture.setFilters(GL_LINEAR_MIPMAP_LINEAR, GL_LINEAR);
+        // Без GL_CLAMP_TO_EDGE последняя ячейка '@' при выборке у края атласа
+        // заворачивалась на первую '.', и символы «накладывались».
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
         return texture;
     }
 }

@@ -13,7 +13,6 @@ uniform int uPaletteIndex;
 uniform float uGlyphGain;   // усиление маски символа
 uniform float uBackground;  // подсветка подложки ячейки (0 — чистый чёрный фон)
 uniform float uExposure;    // общая яркость после композиции
-uniform float uGlyphInset;  // отступ от границ ячейки атласа (доля текстуры)
 
 #define GLYPH_COUNT 10.0
 
@@ -59,11 +58,11 @@ void main()
     int idx = int(clamp(lumBright, 0.0, 0.9999) * GLYPH_COUNT);
 
     // Глиф из атласа; alpha — маска символа.
-    // Небольшой отступ от границ ячейки атласа: билинейная фильтрация не должна
-    // захватывать соседний символ (иначе глифы «накладываются» друг на друга).
-    vec2 localClamped = clamp(local, uGlyphInset, 1.0 - uGlyphInset);
-    vec2 glyphUv = vec2((float(idx) + localClamped.x) / GLYPH_COUNT, localClamped.y);
-    float glyph = texture(uGlyphs, glyphUv).a;
+    // Мип-уровень выбираем явно и ограничиваем сверху: глубокие уровни усредняют
+    // соседние ячейки атласа, из-за чего символы «протекали» и обрезались.
+    float glyphLod = clamp(log2(128.0 / max(uCellSize, 1.0)), 0.0, 2.0);
+    vec2 glyphUv = vec2((float(idx) + local.x) / GLYPH_COUNT, local.y);
+    float glyph = textureLod(uGlyphs, glyphUv, glyphLod).a;
 
     vec3 color = applyPalette(avg, uPaletteIndex);
     // Фона нет (эстетика ASCII), поэтому штрих делаем максимально ярким:
