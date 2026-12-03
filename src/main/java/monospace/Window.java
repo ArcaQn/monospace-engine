@@ -77,6 +77,12 @@ public class Window {
     private static final int MIN_CELL = 4;
     private static final int MAX_CELL = 64;
 
+    // Яркость ASCII подбирается под полигональный режим: символ покрывает не всю
+    // ячейку, поэтому маску усиливаем и добавляем лёгкую подложку.
+    private static final float GLYPH_GAIN = 2.5f;
+    private static final float GLYPH_BACKGROUND = 0.6f;
+    private static final float ASCII_EXPOSURE = 1.5f;
+
     // FBO для рендера сцены в ASCII-режиме и его размер.
     private Framebuffer framebuffer;
     private int framebufferWidth = 1600;
@@ -583,6 +589,10 @@ public class Window {
         asciiShader.setVector2f("uWindowRes", framebufferWidth, framebufferHeight);
         asciiShader.setFloat("uCellSize", cellSize);
         asciiShader.setInt("uPaletteIndex", paletteIndex);
+        // Подгонка яркости ASCII под полигональный режим (символ занимает часть ячейки).
+        asciiShader.setFloat("uGlyphGain", GLYPH_GAIN);
+        asciiShader.setFloat("uBackground", GLYPH_BACKGROUND);
+        asciiShader.setFloat("uExposure", ASCII_EXPOSURE);
 
         GL30.glBindVertexArray(fullscreenVao);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);

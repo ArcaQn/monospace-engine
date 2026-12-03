@@ -8,6 +8,11 @@ uniform vec2 uResolution;   // разрешение текстуры-источ�
 uniform vec2 uWindowRes;    // разрешение окна в пикселях
 uniform float uCellSize;    // размер ячейки в пикселях источника
 uniform int uPaletteIndex;
+// Компенсация яркости: глиф занимает лишь часть ячейки, поэтому без усиления
+// ASCII-картинка выглядит заметно темнее полигональной.
+uniform float uGlyphGain;   // усиление маски символа
+uniform float uBackground;  // подсветка подложки ячейки (чтобы не было «провала» в чёрное)
+uniform float uExposure;    // общая яркость после композиции
 
 #define GLYPH_COUNT 10.0
 
@@ -43,6 +48,8 @@ void main()
     vec2 glyphUv = vec2((float(idx) + local.x) / GLYPH_COUNT, local.y);
     float glyph = texture(uGlyphs, glyphUv).a;
 
-    vec3 color = applyPalette(pow(avg, vec3(0.7)), uPaletteIndex);
-    FragColor = vec4(color * glyph, 1.0);
+    vec3 color = applyPalette(avg, uPaletteIndex);
+    // Символ + лёгкая подложка: так средняя яркость ячейки близка к полигональному режиму.
+    float mask = clamp(uBackground + glyph * uGlyphGain, 0.0, 1.0);
+    FragColor = vec4(color * mask * uExposure, 1.0);
 }

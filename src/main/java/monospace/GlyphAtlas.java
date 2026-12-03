@@ -68,7 +68,7 @@ public class GlyphAtlas {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g.setColor(Color.WHITE);
-            g.setFont(loadFont(GLYPH_SIZE - 16));
+            g.setFont(loadFont(GLYPH_SIZE - 8).deriveFont(Font.BOLD));
             FontMetrics metrics = g.getFontMetrics();
             for (int i = 0; i < CHARS.length(); i++) {
                 String s = String.valueOf(CHARS.charAt(i));
