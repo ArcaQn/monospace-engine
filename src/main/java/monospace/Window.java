@@ -73,7 +73,8 @@ public class Window {
     // Тени включены по умолчанию; F3 переключает для наглядного сравнения.
     private boolean shadowsEnabled = Boolean.parseBoolean(System.getProperty("monospace.shadows", "true"));
     // Размер ячейки ASCII в пикселях: Z уменьшает, X увеличивает (с ограничением).
-    private int cellSize = 16;
+    // Начальное значение можно переопределить -Dmonospace.cell=... (для проверки).
+    private int cellSize = Integer.getInteger("monospace.cell", 16);
     private static final int MIN_CELL = 4;
     private static final int MAX_CELL = 64;
 
@@ -590,9 +591,13 @@ public class Window {
         asciiShader.setFloat("uCellSize", cellSize);
         asciiShader.setInt("uPaletteIndex", paletteIndex);
         // Подгонка яркости ASCII под полигональный режим (символ занимает часть ячейки).
-        asciiShader.setFloat("uGlyphGain", GLYPH_GAIN);
+        // На мелких ячейках мипмапы усредняют символ, и он выглядит тусклее —
+        // компенсируем яркость обратно пропорционально размеру (с ограничением).
+        float smallCellBoost = Math.min(2.0f, Math.max(1.0f, 16.0f / cellSize));
+        asciiShader.setFloat("uGlyphGain", GLYPH_GAIN * smallCellBoost);
         asciiShader.setFloat("uBackground", GLYPH_BACKGROUND);
-        asciiShader.setFloat("uExposure", ASCII_EXPOSURE);
+        asciiShader.setFloat("uExposure", ASCII_EXPOSURE * smallCellBoost);
+        asciiShader.setFloat("uGlyphInset", glyphAtlas.insetUv());
 
         GL30.glBindVertexArray(fullscreenVao);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);

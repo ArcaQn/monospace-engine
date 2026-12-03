@@ -8,6 +8,9 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.File;
 
+import static org.lwjgl.opengl.GL11.GL_LINEAR;
+import static org.lwjgl.opengl.GL11.GL_LINEAR_MIPMAP_LINEAR;
+
 /**
  * Генерирует атлас символов для ASCII-рендеринга через java.awt:
  * одна строка из 10 глифов ". : - = + * # % @" (от «светлого» к «плотному»),
@@ -16,10 +19,14 @@ import java.io.File;
  */
 public class GlyphAtlas {
     public static final String CHARS = ".:-=+*#%@";
-    private static final int GLYPH_SIZE = 64;
-    // Внутренний отступ ячейки: штрихи не касаются границ, поэтому при билинейной
-    // фильтрации символ не «протекает» из соседней ячейки атласа.
-    private static final int GLYPH_MARGIN = 4;
+    // Ячейка атласа крупная: запас качества нужен, чтобы мип-уровни оставались
+    // гладкими при мелких размерах символа на экране.
+    private static final int GLYPH_SIZE = 128;
+    // Поле вокруг глифа внутри ячейки. Нужно по двум причинам:
+    // 1) штрихи не касаются границ, поэтому билинейная фильтрация и мип-уровни
+    //    не «подмешивают» соседний символ (раньше глифы накладывались друг на друга);
+    // 2) высокие символы (#, %, @) не обрезаются по краям ячейки.
+    private static final int GLYPH_MARGIN = 16;
 
     private final Texture texture;
 
@@ -29,6 +36,11 @@ public class GlyphAtlas {
 
     public Texture texture() {
         return texture;
+    }
+
+    // Отступ в UV (доля текстуры): не даём выборке выйти за пределы ячейки.
+    public float insetUv() {
+        return 1.5f / GLYPH_SIZE;
     }
 
     public void destroy() {
@@ -59,6 +71,24 @@ public class GlyphAtlas {
         return new Font(Font.MONOSPACED, Font.PLAIN, (int) size);
     }
 
+    // Подбирает размер шрифта так, чтобы символ целиком помещался в ячейку:
+    // и по высоте (ascent + descent), и по ширине. Иначе высокие глифы обрезаются.
+    private static Font fitFont(Graphics2D g, int usable) {
+        int size = usable;
+        Font font = loadFont(size).deriveFont(Font.BOLD);
+        while (size > 6) {
+            FontMetrics m = g.getFontMetrics(font);
+            boolean fitsHeight = m.getAscent() + m.getDescent() <= usable;
+            boolean fitsWidth = m.stringWidth("W") <= usable;
+            if (fitsHeight && fitsWidth) {
+                break;
+            }
+            size--;
+            font = loadFont(size).deriveFont(Font.BOLD);
+        }
+        return font;
+    }
+
     private static Texture build() {
         // BufferedImage и шрифты работают и без физического дисплея.
         System.setProperty("java.awt.headless", "true");
@@ -71,14 +101,18 @@ public class GlyphAtlas {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g.setColor(Color.WHITE);
-            g.setFont(loadFont(GLYPH_SIZE - GLYPH_MARGIN * 2).deriveFont(Font.BOLD));
+
+            int usable = GLYPH_SIZE - GLYPH_MARGIN * 2;
+            Font font = fitFont(g, usable);
+            g.setFont(font);
             FontMetrics metrics = g.getFontMetrics();
+
             for (int i = 0; i < CHARS.length(); i++) {
                 String s = String.valueOf(CHARS.charAt(i));
                 int charWidth = metrics.stringWidth(s);
-                // Центрируем символ в его ячейке атласа.
+                // Центрируем символ внутри поля ячейки (а не всей ячейки).
                 int x = i * GLYPH_SIZE + (GLYPH_SIZE - charWidth) / 2;
-                int y = (GLYPH_SIZE + metrics.getAscent() - metrics.getDescent()) / 2;
+                int y = GLYPH_MARGIN + (usable + metrics.getAscent() - metrics.getDescent()) / 2;
                 g.drawString(s, x, y);
             }
         } finally {
@@ -98,8 +132,9 @@ public class GlyphAtlas {
             }
         }
         Texture texture = Texture.fromRgba(width, GLYPH_SIZE, rgba);
-        // Линейная фильтрация без мипмапов: мип-уровни смешивали бы соседние глифы.
-        texture.setFilters(org.lwjgl.opengl.GL11.GL_LINEAR, org.lwjgl.opengl.GL11.GL_LINEAR);
+        // Мипмапы дают гладкое уменьшение символа (без «ряби» на мелких размерах),
+        // а поле вокруг глифа не даёт уровням смешать соседние символы.
+        texture.setFilters(GL_LINEAR_MIPMAP_LINEAR, GL_LINEAR);
         return texture;
     }
 }

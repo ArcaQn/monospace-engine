@@ -11,8 +11,9 @@ uniform int uPaletteIndex;
 // Компенсация яркости: глиф занимает лишь часть ячейки, поэтому без усиления
 // ASCII-картинка выглядит заметно темнее полигональной.
 uniform float uGlyphGain;   // усиление маски символа
-uniform float uBackground;  // подсветка подложки ячейки (чтобы не было «провала» в чёрное)
+uniform float uBackground;  // подсветка подложки ячейки (0 — чистый чёрный фон)
 uniform float uExposure;    // общая яркость после композиции
+uniform float uGlyphInset;  // отступ от границ ячейки атласа (доля текстуры)
 
 #define GLYPH_COUNT 10.0
 
@@ -47,8 +48,7 @@ void main()
     // Глиф из атласа; alpha — маска символа.
     // Небольшой отступ от границ ячейки атласа: билинейная фильтрация не должна
     // захватывать соседний символ (иначе глифы «накладываются» друг на друга).
-    float inset = 0.5 / 64.0;
-    vec2 localClamped = clamp(local, inset, 1.0 - inset);
+    vec2 localClamped = clamp(local, uGlyphInset, 1.0 - uGlyphInset);
     vec2 glyphUv = vec2((float(idx) + localClamped.x) / GLYPH_COUNT, localClamped.y);
     float glyph = texture(uGlyphs, glyphUv).a;
 
