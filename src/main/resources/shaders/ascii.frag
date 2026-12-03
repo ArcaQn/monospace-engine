@@ -19,16 +19,18 @@ uniform float uExposure;    // общая яркость после композ
 
 void main()
 {
-    // UV текущего пикселя в окне (0..1) — так раскладка не зависит от разрешения окна.
-    vec2 uv = gl_FragCoord.xy / uWindowRes;
-    // Ячейка (в координатах источника) и позиция внутри неё.
-    vec2 cellCount = uResolution / uCellSize;
-    vec2 cell = floor(uv * cellCount);
-    vec2 local = fract(uv * cellCount);
+    // Сетка строится по разрешению ОКНА, а не текстуры: иначе при несовпадении
+    // размеров и дробном числе ячеек верхний ряд символов получался обрезанным.
+    // Число ячеек целое, поэтому размер клетки может чуть отличаться от заданного.
+    vec2 cellCount = max(floor(uWindowRes / uCellSize), vec2(1.0));
+    vec2 cellPx = uWindowRes / cellCount;
+
+    vec2 cell = floor(gl_FragCoord.xy / cellPx);
+    vec2 local = fract(gl_FragCoord.xy / cellPx);
 
     // Средняя яркость ячейки: мип-уровень, где ячейка занимает ~ один тексель.
     // LOD на единицу меньше «идеального»: так края объекта не размываются в фон.
-    float lod = max(log2(uCellSize) - 1.0, 0.0);
+    float lod = max(log2(cellPx.x) - 1.0, 0.0);
     vec2 cellCenterUv = (cell + 0.5) / cellCount;
     vec3 avg = textureLod(uScene, cellCenterUv, lod).rgb;
 
@@ -44,9 +46,8 @@ void main()
 
     float lum = dot(avg, vec3(0.299, 0.587, 0.114));
 
-    // Пустота (очень тёмный фон) — без символа, просто чёрный.
-    // Порог низкий: у краёв объекта ячейка частично закрыта фоном, и её средняя
-    // яркость мала — с высоким порогом силуэт «выедался» по краям.
+    // Пустота (чёрный фон) — без символа. Фон очищается строго в чёрный,
+    // поэтому любой заметный цвет в ячейке означает объект.
     if (lum < 0.015) {
         FragColor = vec4(0.0, 0.0, 0.0, 1.0);
         return;
@@ -59,7 +60,7 @@ void main()
     // Глиф из атласа; alpha — маска символа.
     // Мип-уровень выбираем явно и ограничиваем сверху: глубокие уровни усредняют
     // соседние ячейки атласа, из-за чего символы «протекали» и обрезались.
-    float glyphLod = clamp(log2(128.0 / max(uCellSize, 1.0)), 0.0, 2.0);
+    float glyphLod = clamp(log2(128.0 / max(cellPx.x, 1.0)), 0.0, 2.0);
     vec2 glyphUv = vec2((float(idx) + local.x) / uGlyphCount, local.y);
     float glyph = textureLod(uGlyphs, glyphUv, glyphLod).a;
 

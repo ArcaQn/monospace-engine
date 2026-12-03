@@ -478,7 +478,9 @@ public class Window {
 
     private void loop() {
         // Почти чёрный фон: в ASCII-режиме «пустота» останется без символов.
-        glClearColor(0.02f, 0.02f, 0.03f, 1.0f);
+        // Фон строго чёрный: в ASCII-режиме любая яркость фона превращалась бы
+        // в символы в пустоте, а пустота должна оставаться пустой.
+        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 
         double previousTime = glfwGetTime();
         int frameCount = 0;
