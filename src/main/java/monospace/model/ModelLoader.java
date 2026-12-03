@@ -1,4 +1,8 @@
-package monospace;
+package monospace.model;
+
+import monospace.gfx.Material;
+import monospace.gfx.MeshData;
+import monospace.gfx.Texture;
 
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.assimp.AIColor4D;

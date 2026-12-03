@@ -1,4 +1,7 @@
-package monospace;
+package monospace.model;
+
+import monospace.gfx.Material;
+import monospace.gfx.MeshData;
 
 import java.util.ArrayList;
 import java.util.List;

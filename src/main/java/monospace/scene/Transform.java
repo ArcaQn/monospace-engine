@@ -1,4 +1,4 @@
-package monospace;
+package monospace.scene;
 
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;

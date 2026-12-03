@@ -1,4 +1,4 @@
-package monospace;
+package monospace.scene;
 
 import org.joml.Vector3f;
 

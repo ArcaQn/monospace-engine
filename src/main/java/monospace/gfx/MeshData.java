@@ -1,4 +1,4 @@
-package monospace;
+package monospace.gfx;
 
 /**
  * Данные сетки на стороне CPU, до загрузки в видеопамять.

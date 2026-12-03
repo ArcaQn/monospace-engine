@@ -1,9 +1,8 @@
-package monospace;
+package monospace.gfx;
 
 import java.io.IOException;
 import java.nio.FloatBuffer;
 
-import org.joml.Matrix3f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 import org.lwjgl.system.MemoryStack;
@@ -108,15 +107,6 @@ public class Shader {
             FloatBuffer buffer = stack.mallocFloat(16);
             matrix.get(buffer);
             glUniformMatrix4fv(location(name), false, buffer);
-        }
-    }
-
-    // Передаёт матрицу 3x3 (например, normal-матрицу для освещения).
-    public void setMatrix3(String name, Matrix3f matrix) {
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            FloatBuffer buffer = stack.mallocFloat(9);
-            matrix.get(buffer);
-            glUniformMatrix3fv(location(name), false, buffer);
         }
     }
 

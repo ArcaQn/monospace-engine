@@ -1,6 +1,9 @@
-package monospace;
+package monospace.scene;
 
 import org.joml.Matrix4fc;
+
+import monospace.gfx.Material;
+import monospace.gfx.Mesh;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -1,0 +1,260 @@
+package monospace.render;
+
+import monospace.camera.Camera;
+import monospace.config.EngineConfig;
+import monospace.gfx.Framebuffer;
+import monospace.gfx.Material;
+import monospace.gfx.Shader;
+import monospace.scene.DirectionalLight;
+import monospace.scene.GameObject;
+import monospace.scene.Light;
+import monospace.scene.Scene;
+
+import org.joml.Vector3f;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
+import org.lwjgl.opengl.GL30;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Отвечает за всё рисование: теневой проход, полигональный вывод и ASCII-проход.
+ * Окно и ввод его не касаются — оно лишь передаёт сцену, камеру и переключатели.
+ */
+public class Renderer {
+
+    // Палитры: 0 — выключена, дальше по кругу переключает F4.
+    public static final int PALETTE_COUNT = 5;
+
+    private final EngineConfig config;
+
+    private final Shader sceneShader;
+    private final Shader asciiShader;
+    private final Shader shadowShader;
+
+    private final Framebuffer framebuffer;
+    private final GlyphAtlas glyphAtlas;
+    private final ShadowMap shadowMap;
+    private final int fullscreenVao;
+
+    // Список видимых объектов собирается один раз за кадр и переиспользуется
+    // теневым проходом, сбором источников света и основным проходом.
+    private final List<GameObject> renderList = new ArrayList<>();
+    // Вспомогательный вектор, чтобы не выделять память в каждом кадре.
+    private final Vector3f lightPosition = new Vector3f();
+
+    private int width;
+    private int height;
+
+    private int paletteIndex = 0;
+    private boolean asciiMode;
+    private boolean shadowsEnabled;
+    private int cellSize;
+
+    public Renderer(EngineConfig config, int width, int height) throws IOException {
+        this.config = config;
+        this.width = width;
+        this.height = height;
+        this.asciiMode = config.asciiEnabled;
+        this.shadowsEnabled = config.shadows;
+        this.cellSize = config.cellSize;
+
+        sceneShader = Shader.load("/shaders/lit.vert", "/shaders/lit.frag");
+        asciiShader = Shader.load("/shaders/fullscreen.vert", "/shaders/ascii.frag");
+        shadowShader = Shader.load("/shaders/shadow.vert", "/shaders/shadow.frag");
+
+        framebuffer = new Framebuffer(width, height);
+        glyphAtlas = new GlyphAtlas(config.fontPath, config.atlasDumpPath);
+        shadowMap = new ShadowMap(config.shadowMapSize);
+        fullscreenVao = GL30.glGenVertexArrays();
+    }
+
+    public void resize(int width, int height) {
+        this.width = width;
+        this.height = height;
+        framebuffer.resize(width, height);
+    }
+
+    // --- Переключатели режимов (вызываются из окна по клавишам) ---
+
+    public boolean asciiMode() {
+        return asciiMode;
+    }
+
+    public void toggleAsciiMode() {
+        asciiMode = !asciiMode;
+    }
+
+    public boolean shadowsEnabled() {
+        return shadowsEnabled;
+    }
+
+    public void toggleShadows() {
+        shadowsEnabled = !shadowsEnabled;
+    }
+
+    public int cellSize() {
+        return cellSize;
+    }
+
+    // Z — мельче символ, X — крупнее; границы берутся из конфига.
+    public void shrinkCell() {
+        cellSize = Math.max(config.minCellSize, cellSize - 1);
+    }
+
+    public void growCell() {
+        cellSize = Math.min(config.maxCellSize, cellSize + 1);
+    }
+
+    public void nextPalette() {
+        paletteIndex = (paletteIndex + 1) % PALETTE_COUNT;
+    }
+
+    // --- Кадр ---
+
+    public void render(Scene scene, Camera camera) {
+        collectVisibleObjects(scene);
+
+        // Теневой проход рисует в 2048x2048, поэтому вьюпорт после него надо вернуть.
+        if (shadowsEnabled) {
+            shadowMap.update(scene.sun(), renderList);
+            shadowMap.render(shadowShader, renderList);
+            GL11.glViewport(0, 0, width, height);
+        }
+
+        if (asciiMode) {
+            renderSceneToFramebuffer(scene, camera);
+            renderAsciiPass(framebuffer.colorTexture());
+        } else {
+            renderPolygon(scene, camera);
+        }
+    }
+
+    private void collectVisibleObjects(Scene scene) {
+        renderList.clear();
+        scene.forEach(object -> {
+            if (object.visible() && object.mesh() != null && object.material() != null) {
+                renderList.add(object);
+            }
+        });
+    }
+
+    // ASCII: сначала сцена в FBO с мипмапами, потом полноэкранный проход по ячейкам.
+    private void renderSceneToFramebuffer(Scene scene, Camera camera) {
+        framebuffer.bind();
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glClear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+        renderScene(scene, camera);
+        framebuffer.generateMipmaps();
+        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
+    }
+
+    private void renderPolygon(Scene scene, Camera camera) {
+        GL11.glViewport(0, 0, width, height);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glClear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+        renderScene(scene, camera);
+    }
+
+    // Рисует все объекты сцены с освещением в текущий framebuffer.
+    private void renderScene(Scene scene, Camera camera) {
+        sceneShader.bind();
+        sceneShader.setMatrix4("uView", camera.viewMatrix());
+        sceneShader.setMatrix4("uProjection", camera.projectionMatrix());
+        sceneShader.setVector3f("uAmbient", scene.ambient());
+        sceneShader.setVector3f("uCameraPos", camera.position());
+        sceneShader.setInt("uPaletteIndex", paletteIndex);
+
+        DirectionalLight sun = scene.sun();
+        sceneShader.setInt("uShadowEnabled", shadowsEnabled ? 1 : 0);
+        sceneShader.setVector3f("uSunDirection", sun.direction);
+        sceneShader.setVector3f("uSunColor", sun.color);
+        sceneShader.setFloat("uSunIntensity", sun.intensity);
+        sceneShader.setMatrix4("uLightViewProjection", shadowMap.lightViewProjection());
+        GL13.glActiveTexture(GL13.GL_TEXTURE2);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, shadowMap.depthTexture());
+        sceneShader.setInt("uShadowMap", 2);
+
+        applyLights(scene);
+
+        for (GameObject object : renderList) {
+            sceneShader.setMatrix4("uModel", object.worldMatrix());
+            object.material().apply(sceneShader);
+            object.mesh().draw();
+        }
+
+        sceneShader.unbind();
+    }
+
+    // Источники света: явные лампы сцены плюс светящиеся объекты.
+    private void applyLights(Scene scene) {
+        int index = 0;
+
+        for (Light light : scene.lights()) {
+            if (index >= config.maxLights) break;
+            setLight(index++, light.position, light.color, light.intensity);
+        }
+
+        for (GameObject object : renderList) {
+            if (index >= config.maxLights) break;
+            Material material = object.material();
+            if (material.emissiveIntensity() <= 0.0f) continue;
+            object.worldMatrix().getTranslation(lightPosition);
+            setLight(index++, lightPosition, material.emissiveColor(), material.emissiveIntensity());
+        }
+
+        sceneShader.setInt("uLightCount", index);
+    }
+
+    private void setLight(int index, Vector3f position, Vector3f color, float intensity) {
+        sceneShader.setVector3f("uLightPositions[" + index + "]", position);
+        sceneShader.setVector3f("uLightColors[" + index + "]", color);
+        sceneShader.setFloat("uLightIntensities[" + index + "]", intensity);
+    }
+
+    // ASCII-проход: читает текстуру сцены и атлас символов, рисует один треугольник.
+    private void renderAsciiPass(int sceneTexture) {
+        GL11.glViewport(0, 0, width, height);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
+
+        asciiShader.bind();
+        GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, sceneTexture);
+        asciiShader.setInt("uScene", 0);
+        GL13.glActiveTexture(GL13.GL_TEXTURE1);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, glyphAtlas.texture().id());
+        asciiShader.setInt("uGlyphs", 1);
+
+        asciiShader.setVector2f("uResolution", width, height);
+        asciiShader.setVector2f("uWindowRes", width, height);
+        asciiShader.setFloat("uCellSize", cellSize);
+        asciiShader.setInt("uPaletteIndex", paletteIndex);
+        // Число символов берём из атласа, а не константой в шейдере.
+        asciiShader.setFloat("uGlyphCount", GlyphAtlas.CHARS.length());
+
+        // На мелких ячейках мипмапы усредняют символ, и он выглядит тусклее —
+        // компенсируем яркость обратно пропорционально размеру (с ограничением).
+        float smallCellBoost = Math.min(2.0f, Math.max(1.0f, 16.0f / cellSize));
+        asciiShader.setFloat("uGlyphGain", config.glyphGain * smallCellBoost);
+        asciiShader.setFloat("uBackground", config.glyphBackground);
+        asciiShader.setFloat("uExposure", config.asciiExposure * smallCellBoost);
+
+        GL30.glBindVertexArray(fullscreenVao);
+        GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
+        GL30.glBindVertexArray(0);
+        asciiShader.unbind();
+    }
+
+    public void destroy() {
+        framebuffer.destroy();
+        glyphAtlas.destroy();
+        sceneShader.cleanup();
+        asciiShader.cleanup();
+        shadowShader.cleanup();
+        shadowMap.cleanup();
+        GL30.glDeleteVertexArrays(fullscreenVao);
+    }
+}

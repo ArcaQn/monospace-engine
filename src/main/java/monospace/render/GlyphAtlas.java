@@ -1,4 +1,6 @@
-package monospace;
+package monospace.render;
+
+import monospace.gfx.Texture;
 
 import java.awt.Color;
 import java.awt.Font;
@@ -32,8 +34,12 @@ public class GlyphAtlas {
     private static final int GLYPH_MARGIN = 20;
 
     private final Texture texture;
+    private final String fontPath;
+    private final String dumpPath;
 
-    public GlyphAtlas() {
+    public GlyphAtlas(String fontPath, String dumpPath) {
+        this.fontPath = fontPath;
+        this.dumpPath = dumpPath;
         this.texture = build();
     }
 
@@ -47,8 +53,8 @@ public class GlyphAtlas {
 
     // Пытается загрузить JetBrains Mono (путь можно переопределить -Dmonospace.font=...),
     // иначе откатывается на системный Monospaced.
-    private static Font loadFont(float size) {
-        String customPath = System.getProperty("monospace.font");
+    private Font loadFont(float size) {
+        String customPath = fontPath;
         String localAppData = System.getenv("LOCALAPPDATA");
         String[] candidates = customPath != null
                 ? new String[] {customPath}
@@ -74,7 +80,7 @@ public class GlyphAtlas {
     // ('.' — точка внизу, '@' — во всю высоту), из-за чего в сетке символы
     // казались смещёнными, а крупные — слипались с соседями.
     // Здесь контур центрируется в ячейке и при необходимости уменьшается.
-    private static void drawNormalized(Graphics2D target, char ch, int cellX, int usable) {
+    private void drawNormalized(Graphics2D target, char ch, int cellX, int usable) {
         int probe = 256;
         BufferedImage tmp = new BufferedImage(probe, probe, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = tmp.createGraphics();
@@ -119,7 +125,7 @@ public class GlyphAtlas {
         target.drawImage(tmp, dx, dy, dx + dw, dy + dh, minX, minY, maxX + 1, maxY + 1, null);
     }
 
-    private static Texture build() {
+    private Texture build() {
         // BufferedImage и шрифты работают и без физического дисплея.
         System.setProperty("java.awt.headless", "true");
 
@@ -141,7 +147,6 @@ public class GlyphAtlas {
         }
 
         // Отладка: -Dmonospace.atlas=path.png сохраняет атлас для проверки глазами.
-        String dumpPath = System.getProperty("monospace.atlas");
         if (dumpPath != null) {
             try {
                 javax.imageio.ImageIO.write(image, "png", new File(dumpPath));

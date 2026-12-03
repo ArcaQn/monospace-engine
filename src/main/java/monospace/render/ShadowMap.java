@@ -1,4 +1,8 @@
-package monospace;
+package monospace.render;
+
+import monospace.gfx.Shader;
+import monospace.scene.DirectionalLight;
+import monospace.scene.GameObject;
 
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -19,8 +23,8 @@ import static org.lwjgl.opengl.GL30.*;
  * глубина фрагмента сравнивается с этим буфером — так появляется тень.
  */
 public class ShadowMap {
-    // 2048 достаточен для чётких теней и держит 60 fps даже на слабой графике.
-    private static final int SIZE = 2048;
+    // Размер карты теней задаётся конфигом (render.shadowMapSize).
+    private final int size;
 
     private final int fbo;
     private final int depthTexture;
@@ -33,12 +37,13 @@ public class ShadowMap {
     private final Vector3f lightPosition = new Vector3f();
     private final Vector3f up = new Vector3f(0.0f, 1.0f, 0.0f);
 
-    public ShadowMap() {
+    public ShadowMap(int size) {
+        this.size = size;
         fbo = glGenFramebuffers();
         depthTexture = glGenTextures();
 
         glBindTexture(GL_TEXTURE_2D, depthTexture);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, SIZE, SIZE, 0,
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, size, size, 0,
                 GL_DEPTH_COMPONENT, GL_FLOAT, (ByteBuffer) null);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -115,7 +120,7 @@ public class ShadowMap {
     // Рисует сцену в карту глубины с позиции света.
     public void render(Shader shadowShader, List<GameObject> objects) {
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-        glViewport(0, 0, SIZE, SIZE);
+        glViewport(0, 0, size, size);
         glClear(GL_DEPTH_BUFFER_BIT);
         glEnable(GL_DEPTH_TEST);
         // Смещение полигонов убирает «акне» (самозатенение поверхности).

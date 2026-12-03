@@ -1,4 +1,4 @@
-package monospace;
+package monospace.gfx;
 
 import java.nio.ByteBuffer;
 

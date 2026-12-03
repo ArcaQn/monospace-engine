@@ -1,4 +1,4 @@
-package monospace;
+package monospace.gfx;
 
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
@@ -7,8 +7,6 @@ import org.lwjgl.stb.STBImage;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 
@@ -26,16 +24,6 @@ public class Texture {
     // Идентификатор текстуры OpenGL — нужен для привязки к текстурному юниту вручную.
     public int id() {
         return id;
-    }
-
-    // Загрузка из ресурса на classpath (например, "/textures/stone.png").
-    public static Texture fromResource(String resourcePath) throws IOException {
-        try (InputStream stream = Texture.class.getResourceAsStream(resourcePath)) {
-            if (stream == null) {
-                throw new IOException("Texture not found: " + resourcePath);
-            }
-            return fromMemory(stream.readAllBytes());
-        }
     }
 
     // Загрузка из сжатых байтов изображения (PNG/JPG). Используется для
