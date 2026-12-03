@@ -7,14 +7,13 @@ uniform sampler2D uGlyphs;  // атлас символов . : - = + * # % @
 uniform vec2 uResolution;   // разрешение текстуры-источника в пикселях
 uniform vec2 uWindowRes;    // разрешение окна в пикселях
 uniform float uCellSize;    // размер ячейки в пикселях источника
+uniform float uGlyphCount;  // сколько символов в атласе (не константа: их число меняется)
 uniform int uPaletteIndex;
 // Компенсация яркости: глиф занимает лишь часть ячейки, поэтому без усиления
 // ASCII-картинка выглядит заметно темнее полигональной.
 uniform float uGlyphGain;   // усиление маски символа
 uniform float uBackground;  // подсветка подложки ячейки (0 — чистый чёрный фон)
 uniform float uExposure;    // общая яркость после композиции
-
-#define GLYPH_COUNT 10.0
 
 #include "palette.glsl"
 
@@ -55,13 +54,13 @@ void main()
 
     // Гамма-коррекция яркости: осветляет затемнённые участки, грани становятся видны.
     float lumBright = pow(min(lum, 1.0), 0.7);
-    int idx = int(clamp(lumBright, 0.0, 0.9999) * GLYPH_COUNT);
+    int idx = int(clamp(lumBright, 0.0, 0.9999) * uGlyphCount);
 
     // Глиф из атласа; alpha — маска символа.
     // Мип-уровень выбираем явно и ограничиваем сверху: глубокие уровни усредняют
     // соседние ячейки атласа, из-за чего символы «протекали» и обрезались.
     float glyphLod = clamp(log2(128.0 / max(uCellSize, 1.0)), 0.0, 2.0);
-    vec2 glyphUv = vec2((float(idx) + local.x) / GLYPH_COUNT, local.y);
+    vec2 glyphUv = vec2((float(idx) + local.x) / uGlyphCount, local.y);
     float glyph = textureLod(uGlyphs, glyphUv, glyphLod).a;
 
     vec3 color = applyPalette(avg, uPaletteIndex);

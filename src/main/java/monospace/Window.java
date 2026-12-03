@@ -590,6 +590,9 @@ public class Window {
         asciiShader.setVector2f("uWindowRes", framebufferWidth, framebufferHeight);
         asciiShader.setFloat("uCellSize", cellSize);
         asciiShader.setInt("uPaletteIndex", paletteIndex);
+        // Число символов берём из атласа: раньше в шейдере была константа 10,
+        // а глифов 9 — выборка смещалась и символы накладывались друг на друга.
+        asciiShader.setFloat("uGlyphCount", GlyphAtlas.CHARS.length());
         // Подгонка яркости ASCII под полигональный режим (символ занимает часть ячейки).
         // На мелких ячейках мипмапы усредняют символ, и он выглядит тусклее —
         // компенсируем яркость обратно пропорционально размеру (с ограничением).

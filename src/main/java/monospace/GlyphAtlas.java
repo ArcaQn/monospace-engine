@@ -69,22 +69,54 @@ public class GlyphAtlas {
         return new Font(Font.MONOSPACED, Font.PLAIN, (int) size);
     }
 
-    // Подбирает размер шрифта так, чтобы символ целиком помещался в ячейку:
-    // и по высоте (ascent + descent), и по ширине. Иначе высокие глифы обрезаются.
-    private static Font fitFont(Graphics2D g, int usable) {
-        int size = usable;
-        Font font = loadFont(size);
-        while (size > 6) {
-            FontMetrics m = g.getFontMetrics(font);
-            boolean fitsHeight = m.getAscent() + m.getDescent() <= usable;
-            boolean fitsWidth = m.stringWidth("W") <= usable;
-            if (fitsHeight && fitsWidth) {
-                break;
-            }
-            size--;
-            font = loadFont(size);
+    // Рисует символ по его реальному контуру, а не по метрикам шрифта.
+    // Обычная отрисовка по baseline/advance оставляет у каждого знака свой отступ
+    // ('.' — точка внизу, '@' — во всю высоту), из-за чего в сетке символы
+    // казались смещёнными, а крупные — слипались с соседями.
+    // Здесь контур центрируется в ячейке и при необходимости уменьшается.
+    private static void drawNormalized(Graphics2D target, char ch, int cellX, int usable) {
+        int probe = 256;
+        BufferedImage tmp = new BufferedImage(probe, probe, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = tmp.createGraphics();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g.setColor(Color.WHITE);
+            g.setFont(loadFont(160));
+            FontMetrics fm = g.getFontMetrics();
+            g.drawString(String.valueOf(ch), 48, 40 + fm.getAscent());
+        } finally {
+            g.dispose();
         }
-        return font;
+
+        // Границы реально закрашенных пикселей.
+        int minX = probe, minY = probe, maxX = -1, maxY = -1;
+        for (int y = 0; y < probe; y++) {
+            for (int x = 0; x < probe; x++) {
+                if ((tmp.getRGB(x, y) >>> 24) > 8) {
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+        if (maxX < 0) {
+            return; // пустой контур — рисовать нечего
+        }
+
+        int bw = maxX - minX + 1;
+        int bh = maxY - minY + 1;
+        // Вписываем в поле ячейки, но не увеличиваем: иначе '.' раздувался бы в пятно.
+        float scale = Math.min((float) usable / bw, (float) usable / bh);
+        if (scale > 1.0f) {
+            scale = 1.0f;
+        }
+        int dw = Math.max(1, Math.round(bw * scale));
+        int dh = Math.max(1, Math.round(bh * scale));
+        int dx = cellX + (GLYPH_SIZE - dw) / 2;
+        int dy = (GLYPH_SIZE - dh) / 2;
+        target.drawImage(tmp, dx, dy, dx + dw, dy + dh, minX, minY, maxX + 1, maxY + 1, null);
     }
 
     private static Texture build() {
@@ -101,20 +133,21 @@ public class GlyphAtlas {
             g.setColor(Color.WHITE);
 
             int usable = GLYPH_SIZE - GLYPH_MARGIN * 2;
-            Font font = fitFont(g, usable);
-            g.setFont(font);
-            FontMetrics metrics = g.getFontMetrics();
-
             for (int i = 0; i < CHARS.length(); i++) {
-                String s = String.valueOf(CHARS.charAt(i));
-                int charWidth = metrics.stringWidth(s);
-                // Центрируем символ внутри поля ячейки (а не всей ячейки).
-                int x = i * GLYPH_SIZE + (GLYPH_SIZE - charWidth) / 2;
-                int y = GLYPH_MARGIN + (usable + metrics.getAscent() - metrics.getDescent()) / 2;
-                g.drawString(s, x, y);
+                drawNormalized(g, CHARS.charAt(i), i * GLYPH_SIZE, usable);
             }
         } finally {
             g.dispose();
+        }
+
+        // Отладка: -Dmonospace.atlas=path.png сохраняет атлас для проверки глазами.
+        String dumpPath = System.getProperty("monospace.atlas");
+        if (dumpPath != null) {
+            try {
+                javax.imageio.ImageIO.write(image, "png", new File(dumpPath));
+            } catch (Exception e) {
+                System.out.println("Atlas dump failed: " + e.getMessage());
+            }
         }
 
         // Извлекаем RGBA и переворачиваем по вертикали: OpenGL считает низ началом.
