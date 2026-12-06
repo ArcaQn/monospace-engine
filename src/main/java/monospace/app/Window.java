@@ -111,7 +111,7 @@ public class Window {
         // Чёрный фон: в ASCII-режиме любая яркость фона стала бы символами в пустоте.
         glClearColor(config.clearR, config.clearG, config.clearB, 1.0f);
 
-        camera = new Camera();
+        camera = new Camera(config.cameraFirstPerson);
 
         // Берём framebuffer, а не размер окна: при масштабировании DPI они различаются.
         glfwSetFramebufferSizeCallback(window, (win, width, height) -> {
@@ -135,6 +135,9 @@ public class Window {
         DemoScene.build(scene, config);
 
         renderer = new Renderer(config, framebufferWidth, framebufferHeight);
+
+        // В режиме полёта курсор нужно захватить сразу, иначе мышь не оборачивает вид.
+        applyCursorMode();
     }
 
     private void registerCallbacks() {

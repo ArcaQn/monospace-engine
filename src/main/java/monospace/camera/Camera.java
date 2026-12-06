@@ -63,9 +63,18 @@ public class Camera {
     private float distance = 3.0f;                       // расстояние до центра
     private float aspect = 1.0f;                         // ширина / высота framebuffer
 
-    public Camera() {
+    public Camera(boolean startFirstPerson) {
+        // Сначала считаем позицию как в режиме облёта: камера встаёт на расстоянии
+        // distance от центра, а направление взгляда уже смотрит в цель.
         updateViewMatrix();
         updateProjectionMatrix();
+
+        if (startFirstPerson) {
+            // Переключаемся в полёт без пересчёта позиции — вид не меняется,
+            // но дальше камерой управляет только движение, а не орбита.
+            mode = Mode.FIRST_PERSON;
+            updateViewMatrix();
+        }
     }
 
     public void setAspect(float width, float height) {

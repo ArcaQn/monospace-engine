@@ -29,6 +29,10 @@ public final class EngineConfig {
     public final boolean vsync;
     public final String title;
 
+    // --- Камера ---
+    // true — стартуем в режиме от первого лица, false — в режиме облёта.
+    public final boolean cameraFirstPerson;
+
     // --- Рендеринг ---
     public final boolean shadows;
     public final int shadowMapSize;
@@ -78,6 +82,7 @@ public final class EngineConfig {
         fullscreen = reader.boolValue("window.fullscreen", true);
         vsync = reader.boolValue("window.vsync", true);
         title = reader.string("window.title", "Monospace");
+        cameraFirstPerson = reader.boolValue("camera.firstPerson", true);
 
         shadows = reader.boolValue("render.shadows", true);
         shadowMapSize = reader.intValue("render.shadowMapSize", 2048, 256, 8192);
