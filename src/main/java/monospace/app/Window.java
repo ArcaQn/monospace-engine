@@ -157,17 +157,13 @@ public class Window {
                 renderer.toggleAsciiMode();
             }
 
+            // F3 — затухание далёких символов в ASCII-режиме.
             if (key == GLFW_KEY_F3 && action == GLFW_PRESS) {
-                renderer.toggleShadows();
+                renderer.toggleFade();
             }
 
             if (key == GLFW_KEY_F4 && action == GLFW_PRESS) {
                 renderer.nextPalette();
-            }
-
-            // F5 — затухание далёких символов в ASCII-режиме.
-            if (key == GLFW_KEY_F5 && action == GLFW_PRESS) {
-                renderer.toggleFade();
             }
 
             // Z/X — размер ячейки ASCII; повтор при удержании.

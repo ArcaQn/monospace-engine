@@ -50,7 +50,6 @@ public class Renderer {
 
     private int paletteIndex = 0;
     private boolean asciiMode;
-    private boolean shadowsEnabled;
     private boolean fadeEnabled;
     private int cellSize;
 
@@ -59,7 +58,6 @@ public class Renderer {
         this.width = width;
         this.height = height;
         this.asciiMode = config.asciiEnabled;
-        this.shadowsEnabled = config.shadows;
         this.fadeEnabled = config.fadeEnabled;
         this.cellSize = config.cellSize;
 
@@ -89,15 +87,7 @@ public class Renderer {
         asciiMode = !asciiMode;
     }
 
-    public boolean shadowsEnabled() {
-        return shadowsEnabled;
-    }
-
-    public void toggleShadows() {
-        shadowsEnabled = !shadowsEnabled;
-    }
-
-    // F5 — затухание далёких символов в ASCII-режиме.
+    // F3 — затухание далёких символов в ASCII-режиме.
     public void toggleFade() {
         fadeEnabled = !fadeEnabled;
     }
@@ -125,7 +115,8 @@ public class Renderer {
         collectVisibleObjects(scene);
 
         // Теневой проход рисует в 2048x2048, поэтому вьюпорт после него надо вернуть.
-        if (shadowsEnabled) {
+        // Тени всегда включены согласно конфигу (render.shadows).
+        if (config.shadows) {
             shadowMap.update(scene.sun(), renderList);
             shadowMap.render(shadowShader, renderList);
             GL11.glViewport(0, 0, width, height);
@@ -175,7 +166,7 @@ public class Renderer {
         sceneShader.setInt("uPaletteIndex", paletteIndex);
 
         DirectionalLight sun = scene.sun();
-        sceneShader.setInt("uShadowEnabled", shadowsEnabled ? 1 : 0);
+        sceneShader.setInt("uShadowEnabled", config.shadows ? 1 : 0);
         sceneShader.setVector3f("uSunDirection", sun.direction);
         sceneShader.setVector3f("uSunColor", sun.color);
         sceneShader.setFloat("uSunIntensity", sun.intensity);
