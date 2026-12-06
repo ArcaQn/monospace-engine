@@ -10,6 +10,10 @@ import monospace.model.ModelLoader;
 import monospace.scene.GameObject;
 import monospace.scene.Light;
 import monospace.scene.Scene;
+import monospace.world.BlockType;
+import monospace.world.World;
+import monospace.world.WorldGenerator;
+import monospace.world.WorldMesher;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -17,6 +21,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Собирает демонстрационную сцену: модели из каталога, пол, светящийся куб и свет.
@@ -33,20 +38,49 @@ public final class DemoScene {
     public static void build(Scene scene, EngineConfig config) {
         setUpLighting(scene, config);
 
+        // Мир генерируется до объектов: их нужно поставить на его поверхность.
+        World world = WorldGenerator.generate(config.worldSeed, config.worldSizeX, config.worldSizeZ,
+                config.worldMaxHeight, config.worldAmplitude, config.worldFrequency,
+                config.worldSurfaceOffsetY);
+        System.out.println("World generated: seed=" + world.seed()
+                + ", size=" + world.sizeX() + "x" + world.sizeZ()
+                + ", blocks=" + world.blockCount());
+        int worldVertices = addWorldToScene(scene, world);
+        System.out.println("World mesh: " + worldVertices + " vertices");
+
         List<LoadedModel> models = loadAllModels(findModelFiles(config));
         if (models.isEmpty()) {
-            // Моделей нет или ни одна не загрузилась — показываем процедурный куб,
-            // чтобы программа работала и без внешних файлов.
-            GameObject cube = new GameObject("cube");
-            cube.setMesh(new Mesh(cubeMeshData()));
-            cube.setMaterial(new Material().setTexture(checkerTexture()));
-            scene.add(cube);
+            // Моделей нет — показываем куб, чтобы программа работала и без файлов.
+            addPlaceholderCube(scene, world);
         } else {
-            layoutModels(scene, models);
+            layoutModels(scene, models, world);
         }
 
-        addEmissiveCube(scene);
-        addGround(scene);
+        addEmissiveCube(scene, world);
+    }
+
+    // Из блоков мира собираются отдельные объекты — по одному на тип блока,
+    // потому что материал в сцене один на объект. Возвращает число вершин.
+    private static int addWorldToScene(Scene scene, World world) {
+        Map<BlockType, MeshData> meshes = WorldMesher.build(world);
+        int vertices = 0;
+        for (Map.Entry<BlockType, MeshData> entry : meshes.entrySet()) {
+            BlockType type = entry.getKey();
+            GameObject object = new GameObject("world_" + type.name().toLowerCase());
+            object.setMesh(new Mesh(entry.getValue()));
+            object.setMaterial(new Material().setColor(type.red(), type.green(), type.blue()));
+            scene.add(object);
+            vertices += entry.getValue().positions.length / 3;
+        }
+        return vertices;
+    }
+
+    private static void addPlaceholderCube(Scene scene, World world) {
+        GameObject cube = new GameObject("cube");
+        cube.setMesh(new Mesh(cubeMeshData()));
+        cube.setMaterial(new Material().setTexture(checkerTexture()));
+        cube.transform().setPosition(0.0f, world.surfaceY(0.0f, 0.0f) + 0.5f, 0.0f);
+        scene.add(cube);
     }
 
     private static void setUpLighting(Scene scene, EngineConfig config) {
@@ -64,26 +98,16 @@ public final class DemoScene {
     }
 
     // Любой объект может быть источником света: цвет + яркость излучения.
-    private static void addEmissiveCube(Scene scene) {
+    private static void addEmissiveCube(Scene scene, World world) {
         GameObject emissive = new GameObject("emissive");
         emissive.setMesh(new Mesh(cubeMeshData()));
         emissive.setMaterial(new Material()
                 .setColor(1.0f, 0.2f, 0.2f)
                 .setEmissive(1.0f, 0.1f, 0.05f, 0.5f));
-        emissive.transform().setPosition(0.0f, 2.5f, 0.0f).setScale(0.4f, 0.4f, 0.4f);
+        emissive.transform()
+                .setPosition(0.0f, world.surfaceY(0.0f, 0.0f) + 3.5f, 0.0f)
+                .setScale(0.4f, 0.4f, 0.4f);
         scene.add(emissive);
-    }
-
-    // Пол: большая плоскость, на которой видны падающие тени.
-    private static void addGround(Scene scene) {
-        GameObject ground = new GameObject("ground");
-        ground.setMesh(new Mesh(groundMeshData(24.0f)));
-        ground.setMaterial(new Material()
-                .setColor(0.55f, 0.55f, 0.6f)
-                .setTexture(checkerTexture())
-                .setShininess(8.0f));
-        ground.transform().setPosition(0.0f, -1.05f, 0.0f);
-        scene.add(ground);
     }
 
     // --- Работа с моделями ---
@@ -120,7 +144,7 @@ public final class DemoScene {
     }
 
     // Раскладывает модели в ряд по X, центрируя весь ряд в начале координат.
-    private static void layoutModels(Scene scene, List<LoadedModel> models) {
+    private static void layoutModels(Scene scene, List<LoadedModel> models, World world) {
         float totalWidth = 0f;
         for (LoadedModel m : models) {
             float[] bounds = boundsX(m.model());
@@ -131,19 +155,20 @@ public final class DemoScene {
         float cursor = -totalWidth / 2f;
         for (LoadedModel m : models) {
             float[] bounds = boundsX(m.model());
-            addModelToScene(scene, m, cursor - bounds[0]);
+            addModelToScene(scene, m, cursor - bounds[0], world);
             cursor += (bounds[1] - bounds[0]) + MODEL_GAP;
         }
     }
 
-    // Создаёт объекты сцены для всех сеток одной модели на заданном смещении по X.
-    private static void addModelToScene(Scene scene, LoadedModel loaded, float xOffset) {
+    // Создаёт объекты сцены для всех сеток одной модели и ставит их на рельеф.
+    private static void addModelToScene(Scene scene, LoadedModel loaded, float xOffset, World world) {
         Model model = loaded.model();
+        float surfaceY = world.surfaceY(xOffset, 0.0f);
         for (int i = 0; i < model.meshes.size(); i++) {
             GameObject object = new GameObject(loaded.name() + "_" + i);
             object.setMesh(new Mesh(model.meshes.get(i)));
             object.setMaterial(model.materials.get(model.meshMaterialIndices.get(i)));
-            object.transform().setPosition(xOffset, 0f, 0f);
+            object.transform().setPosition(xOffset, surfaceY, 0f);
             scene.add(object);
         }
     }
@@ -163,25 +188,6 @@ public final class DemoScene {
     }
 
     // --- Процедурная геометрия и текстуры ---
-
-    // Плоскость на полу (2 треугольника) с UV, растянутыми по размеру в мировых единицах.
-    private static MeshData groundMeshData(float halfSize) {
-        float[] positions = {
-                -halfSize, 0.0f, -halfSize,
-                 halfSize, 0.0f, -halfSize,
-                 halfSize, 0.0f,  halfSize,
-                -halfSize, 0.0f,  halfSize
-        };
-        float tiles = halfSize / 2.0f;
-        float[] uvs = {
-                0.0f, 0.0f,
-                tiles, 0.0f,
-                tiles, tiles,
-                0.0f, tiles
-        };
-        int[] indices = {0, 1, 2, 0, 2, 3};
-        return new MeshData(positions, uvs, indices);
-    }
 
     // Процедурный куб 1x1x1 с UV и индексами (по 4 вершины на грань,
     // чтобы у каждой грани были свои текстурные координаты).

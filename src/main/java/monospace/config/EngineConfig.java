@@ -68,6 +68,15 @@ public final class EngineConfig {
     public final float sunB;
     public final float sunIntensity;
 
+    // --- Мир ---
+    public final long worldSeed;
+    public final int worldSizeX;
+    public final int worldSizeZ;
+    public final int worldMaxHeight;
+    public final float worldAmplitude;
+    public final float worldFrequency;
+    public final float worldSurfaceOffsetY;
+
     // --- Отладка ---
     public final boolean smokeTest;
     public final int smokeFrames;
@@ -138,6 +147,15 @@ public final class EngineConfig {
         sunG = sun[1];
         sunB = sun[2];
         sunIntensity = reader.floatValue("lighting.sun.intensity", 1.1f, 0f, 100f);
+
+        // Мир: seed определяет, каким получится рельеф.
+        worldSeed = reader.longValue("world.seed", 1337L);
+        worldSizeX = reader.intValue("world.sizeX", 64, 8, 512);
+        worldSizeZ = reader.intValue("world.sizeZ", 64, 8, 512);
+        worldMaxHeight = reader.intValue("world.maxHeight", 16, 4, 128);
+        worldAmplitude = reader.floatValue("world.amplitude", 4.0f, 0.0f, 64.0f);
+        worldFrequency = reader.floatValue("world.frequency", 0.06f, 0.001f, 1.0f);
+        worldSurfaceOffsetY = reader.floatValue("world.surfaceOffsetY", -3.5f, -128.0f, 128.0f);
 
         smokeTest = reader.boolValue("debug.smokeTest", false);
         smokeFrames = reader.intValue("debug.smokeFrames", 120, 1, 100000);
@@ -228,8 +246,21 @@ public final class EngineConfig {
             }
         }
 
-        float floatValue(String key, float fallback, float min, float max) {
+        // Длинное целое: нужно для seed, который не помещается в int.
+        long longValue(String key, long fallback) {
             String value = raw(key);
+            if (value == null || value.isBlank()) {
+                return fallback;
+            }
+            try {
+                return Long.parseLong(value.trim());
+            } catch (NumberFormatException e) {
+                warn(key + "=\"" + value + "\" is not a long, using " + fallback);
+                return fallback;
+            }
+        }
+
+        float floatValue(String key, float fallback, float min, float max) {            String value = raw(key);
             if (value == null || value.isBlank()) {
                 return clamp(fallback, min, max);
             }
