@@ -7,8 +7,10 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Управление загруженными чанками: подгрузка вокруг камеры и выгрузка лишних.
@@ -32,6 +34,8 @@ public final class ChunkManager implements BlockAccess {
     // Очереди событий: что загрузилось и что выгрузилось с прошлого кадра.
     private final List<Chunk> loaded = new ArrayList<>();
     private final Deque<Chunk> unloaded = new ArrayDeque<>();
+    // Чанки, у которых изменились блоки и которым нужно пересобрать геометрию.
+    private final Set<ChunkPos> dirty = new LinkedHashSet<>();
 
     private ChunkPos center;
 
@@ -130,6 +134,71 @@ public final class ChunkManager implements BlockAccess {
 
     public TerrainGenerator generator() {
         return generator;
+    }
+
+    public Chunk chunkAt(ChunkPos pos) {
+        return chunks.get(pos);
+    }
+
+    /**
+     * Меняет блок в мире. Возвращает false, если чанк не загружен или блок уже такой.
+     *
+     * Изменение помечает грязным не только свой чанк, но и соседей, если блок
+     * стоит на границе: у соседа тоже меняется видимость грани.
+     */
+    public boolean setBlock(int worldX, int worldY, int worldZ, BlockType type) {
+        ChunkPos pos = ChunkPos.ofBlock(worldX, worldY, worldZ, sizeXZ, sizeY);
+        Chunk chunk = chunks.get(pos);
+        if (chunk == null) {
+            return false;
+        }
+
+        int localX = worldX - chunk.worldMinX();
+        int localY = worldY - chunk.worldMinY();
+        int localZ = worldZ - chunk.worldMinZ();
+        if (chunk.get(localX, localY, localZ) == type) {
+            return false;
+        }
+
+        chunk.set(localX, localY, localZ, type);
+        markDirty(pos);
+
+        // Блок на границе чанка — сосед тоже нужно перестроить.
+        if (localX == 0) {
+            markDirty(new ChunkPos(pos.x() - 1, pos.y(), pos.z()));
+        }
+        if (localX == sizeXZ - 1) {
+            markDirty(new ChunkPos(pos.x() + 1, pos.y(), pos.z()));
+        }
+        if (localY == 0) {
+            markDirty(new ChunkPos(pos.x(), pos.y() - 1, pos.z()));
+        }
+        if (localY == sizeY - 1) {
+            markDirty(new ChunkPos(pos.x(), pos.y() + 1, pos.z()));
+        }
+        if (localZ == 0) {
+            markDirty(new ChunkPos(pos.x(), pos.y(), pos.z() - 1));
+        }
+        if (localZ == sizeXZ - 1) {
+            markDirty(new ChunkPos(pos.x(), pos.y(), pos.z() + 1));
+        }
+        return true;
+    }
+
+    private void markDirty(ChunkPos pos) {
+        if (chunks.containsKey(pos)) {
+            dirty.add(pos);
+        }
+    }
+
+    // Чанки, которым нужно пересобрать сетку. Список очищается.
+    public List<ChunkPos> takeDirty() {
+        if (dirty.isEmpty()) {
+            return List.of();
+        }
+        List<ChunkPos> result = new ArrayList<>(dirty);
+        dirty.clear();
+        return result;
     }
 
     @Override

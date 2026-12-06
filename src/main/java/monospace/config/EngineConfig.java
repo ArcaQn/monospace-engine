@@ -82,6 +82,12 @@ public final class EngineConfig {
     public final int chunkLoadRadiusXZ;
     public final int chunkLoadRadiusY;
 
+    // --- Взаимодействие с блоками ---
+    // Дальность луча, задержка разрушения и длительность анимации.
+    public final float interactionReach;
+    public final float interactionBreakDelay;
+    public final float interactionAnimationSeconds;
+
     // --- Отладка ---
     public final boolean smokeTest;
     public final int smokeFrames;
@@ -164,6 +170,10 @@ public final class EngineConfig {
         chunkSectionHeight = reader.intValue("chunk.sectionHeight", 256, 16, 1024);
         chunkLoadRadiusXZ = reader.intValue("chunk.loadRadiusXZ", 1, 0, 8);
         chunkLoadRadiusY = reader.intValue("chunk.loadRadiusY", 1, 0, 4);
+
+        interactionReach = reader.floatValue("interaction.reach", 6.0f, 1.0f, 64.0f);
+        interactionBreakDelay = reader.floatValue("interaction.breakDelay", 0.35f, 0.05f, 5.0f);
+        interactionAnimationSeconds = reader.floatValue("interaction.animation", 0.15f, 0.02f, 2.0f);
 
         smokeTest = reader.boolValue("debug.smokeTest", false);
         smokeFrames = reader.intValue("debug.smokeFrames", 120, 1, 100000);

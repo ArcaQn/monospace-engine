@@ -120,6 +120,66 @@ class ChunkManagerTest {
     }
 
     @Test
+    void raycasterHitsGroundBelowCamera() {
+        ChunkManager manager = manager(1337L, 1, 1, List.of());
+        manager.update(0, 0, 0);
+
+        int surface = manager.generator().surfaceHeight(0, 0);
+        // Луч из точки над землёй строго вниз должен попасть в верхний блок колонки.
+        BlockHit hit = BlockRaycaster.cast(0.5f, surface + 10.0f, 0.5f, 0, -1, 0, 20.0f, manager);
+
+        assertTrue(hit != null);
+        assertEquals(0, hit.x());
+        assertEquals(surface, hit.y());
+        assertEquals(0, hit.z());
+        assertEquals(1, hit.normalY());
+        assertEquals(surface + 1, hit.neighbourY());
+    }
+
+    @Test
+    void raycasterReturnsNullWhenNothingInRange() {
+        ChunkManager manager = manager(1337L, 1, 1, List.of());
+        manager.update(0, 0, 0);
+
+        // Высоко над землёй и вверх — пусто, дальность маленькая.
+        int surface = manager.generator().surfaceHeight(0, 0);
+        BlockHit hit = BlockRaycaster.cast(0.5f, surface + 50.0f, 0.5f, 0, 1, 0, 1.0f, manager);
+        assertTrue(hit == null);
+    }
+
+    @Test
+    void setBlockChangesWorldAndMarksChunkDirty() {
+        ChunkManager manager = manager(1337L, 1, 1, List.of());
+        manager.update(0, 0, 0);
+        manager.takeDirty();
+
+        int surface = manager.generator().surfaceHeight(3, 3);
+        assertEquals(BlockType.GRASS, manager.blockAt(3, surface, 3));
+
+        assertTrue(manager.setBlock(3, surface, 3, BlockType.AIR));
+        assertEquals(BlockType.AIR, manager.blockAt(3, surface, 3));
+        assertFalse(manager.takeDirty().isEmpty());
+    }
+
+    @Test
+    void setBlockOnBorderMarksNeighbourChunk() {
+        ChunkManager manager = manager(1337L, 1, 1, List.of());
+        manager.update(0, 0, 0);
+        manager.takeDirty();
+
+        int surface = manager.generator().surfaceHeight(SIZE_XZ - 1, 0);
+        // Блок на правой границе чанка 0 — соседний чанк тоже должен перестроиться.
+        manager.setBlock(SIZE_XZ - 1, surface, 0, BlockType.AIR);
+
+        List<ChunkPos> dirty = manager.takeDirty();
+        ChunkPos own = ChunkPos.ofBlock(SIZE_XZ - 1, surface, 0, SIZE_XZ, SIZE_Y);
+        ChunkPos neighbour = new ChunkPos(own.x() + 1, own.y(), own.z());
+
+        assertTrue(dirty.contains(own));
+        assertTrue(dirty.contains(neighbour));
+    }
+
+    @Test
     void structureCanCrossChunkBorder() {
         // Структура ставит блоки по мировым координатам: часть попадает в чанк 0,
         // часть — в чанк 1, то есть структура пересекает границу.

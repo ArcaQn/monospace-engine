@@ -65,6 +65,15 @@ public final class WorldChunks {
             removeChunkObjects(chunk);
         }
 
+        // Изменённые блоки: пересобираем геометрию только затронутых чанков.
+        for (ChunkPos pos : manager.takeDirty()) {
+            Chunk chunk = manager.chunkAt(pos);
+            if (chunk != null) {
+                removeChunkObjects(chunk);
+                addChunkObjects(chunk);
+            }
+        }
+
         int count = manager.loadedCount();
         if (count != lastReportedCount) {
             lastReportedCount = count;

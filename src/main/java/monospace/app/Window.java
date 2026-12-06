@@ -46,6 +46,8 @@ public class Window {
 
     // Состояние клавиш: true — зажата. Индекс — код клавиши GLFW.
     private final boolean[] keys = new boolean[GLFW_KEY_LAST + 1];
+    // Состояние кнопок мыши: ЛКМ и ПКМ нужны для блоков, ЛКМ ещё и для облёта.
+    private final boolean[] mouseButtons = new boolean[GLFW_MOUSE_BUTTON_LAST + 1];
 
     // Полноэкранный режим.
     private boolean fullscreen;
@@ -62,6 +64,8 @@ public class Window {
     private Renderer renderer;
     // Чанки мира: подгружаются и выгружаются каждый кадр по позиции камеры.
     private WorldChunks worldChunks;
+    // Установка и разрушение блоков.
+    private BlockInteraction blockInteraction;
 
     private int frameCount;
 
@@ -135,6 +139,7 @@ public class Window {
 
         scene = new Scene();
         worldChunks = DemoScene.build(scene, config);
+        blockInteraction = new BlockInteraction(worldChunks.manager(), scene, config);
 
         renderer = new Renderer(config, framebufferWidth, framebufferHeight);
 
@@ -191,6 +196,14 @@ public class Window {
         });
 
         glfwSetMouseButtonCallback(window, (win, button, action, mods) -> {
+            if (button >= 0 && button <= GLFW_MOUSE_BUTTON_LAST) {
+                if (action == GLFW_PRESS) {
+                    mouseButtons[button] = true;
+                } else if (action == GLFW_RELEASE) {
+                    mouseButtons[button] = false;
+                }
+            }
+
             if (button != GLFW_MOUSE_BUTTON_LEFT) {
                 return;
             }
@@ -266,6 +279,14 @@ public class Window {
 
             camera.update(deltaTime, turn, forward, strafe, vertical);
             worldChunks.update(camera.position().x, camera.position().y, camera.position().z);
+
+            // Блоки трогаем только в режиме от первого лица: в облёте ЛКМ
+            // занята вращением камеры.
+            boolean firstPerson = camera.mode() == Camera.Mode.FIRST_PERSON;
+            blockInteraction.update(camera, deltaTime,
+                    firstPerson && mouseButtons[GLFW_MOUSE_BUTTON_LEFT],
+                    firstPerson && mouseButtons[GLFW_MOUSE_BUTTON_RIGHT]);
+
             renderer.render(scene, camera);
 
             // Отладочный скриншот на 3-м кадре.

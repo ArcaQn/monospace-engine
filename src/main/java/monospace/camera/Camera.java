@@ -150,6 +150,11 @@ public class Camera {
         return position;
     }
 
+    // Направление взгляда — нужно для трассировки луча при взаимодействии с блоками.
+    public Vector3f lookDirection() {
+        return lookDirection;
+    }
+
     /**
      * Двигает камеру за один кадр. turn/forward/strafe/vertical — -1, 0 или 1
      * (какие клавиши зажаты), deltaTime — секунды с прошлого кадра.
