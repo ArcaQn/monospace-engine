@@ -126,7 +126,7 @@ public class Renderer {
 
         if (asciiMode) {
             renderSceneToFramebuffer(scene, camera);
-            renderAsciiPass(framebuffer.colorTexture());
+            renderAsciiPass(framebuffer.colorTexture(), camera);
         } else {
             renderPolygon(scene, camera);
         }
@@ -215,7 +215,7 @@ public class Renderer {
     }
 
     // ASCII-проход: читает текстуру сцены и атлас символов, рисует один треугольник.
-    private void renderAsciiPass(int sceneTexture) {
+    private void renderAsciiPass(int sceneTexture, Camera camera) {
         GL11.glViewport(0, 0, width, height);
         GL11.glDisable(GL11.GL_DEPTH_TEST);
         GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
@@ -241,6 +241,16 @@ public class Renderer {
         asciiShader.setFloat("uGlyphGain", config.glyphGain * smallCellBoost);
         asciiShader.setFloat("uBackground", config.glyphBackground);
         asciiShader.setFloat("uExposure", config.asciiExposure * smallCellBoost);
+
+        // Затухание по расстоянию: глубина сцены на юните 3.
+        GL13.glActiveTexture(GL13.GL_TEXTURE3);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, framebuffer.depthTexture());
+        asciiShader.setInt("uDepth", 3);
+        asciiShader.setVector2f("uNearFar", camera.nearPlane(), camera.farPlane());
+        asciiShader.setInt("uFadeEnabled", config.fadeEnabled ? 1 : 0);
+        asciiShader.setFloat("uFadeStart", config.fadeStart);
+        asciiShader.setFloat("uFadeEnd", config.fadeEnd);
+        asciiShader.setFloat("uFadeIntensity", config.fadeIntensity);
 
         GL30.glBindVertexArray(fullscreenVao);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);

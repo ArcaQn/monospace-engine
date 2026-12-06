@@ -169,6 +169,15 @@ public class Camera {
         return viewMatrix;
     }
 
+    // Плоскости проекции нужны шейдеру ASCII, чтобы перевести глубину в метры.
+    public float nearPlane() {
+        return NEAR_PLANE;
+    }
+
+    public float farPlane() {
+        return FAR_PLANE;
+    }
+
     public Matrix4fc projectionMatrix() {
         return projectionMatrix;
     }

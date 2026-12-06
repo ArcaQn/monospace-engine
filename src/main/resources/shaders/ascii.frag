@@ -14,10 +14,28 @@ uniform int uPaletteIndex;
 uniform float uGlyphGain;   // усиление маски символа
 uniform float uBackground;  // подсветка подложки ячейки (0 — чистый чёрный фон)
 uniform float uExposure;    // общая яркость после композиции
+// Затухание удалённых объектов: глубина сцены + параметры эффекта из конфига.
+uniform sampler2D uDepth;
+uniform vec2 uNearFar;      // near и far камеры
+uniform int uFadeEnabled;
+uniform float uFadeStart;
+uniform float uFadeEnd;
+uniform float uFadeIntensity;
 
 #include "palette.glsl"
 
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
+
+// Глубина из буфера в метрах вдоль оси взгляда. Большое число означает «фон».
+float linearDepth(vec2 uv) {
+    float d = textureLod(uDepth, uv, 0.0).r;
+    if (d >= 0.999999) {
+        return 1.0e9;
+    }
+    // Перспективная проекция: обратное преобразование NDC-глубины в z камеры.
+    float z = d * 2.0 - 1.0;
+    return (2.0 * uNearFar.x * uNearFar.y) / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x));
+}
 
 void main()
 {
@@ -78,5 +96,24 @@ void main()
     // Фона нет (эстетика ASCII), поэтому штрих делаем максимально ярким:
     // усиление маски «утолщает» сглаженные края символа.
     float mask = clamp(glyph * uGlyphGain, 0.0, 1.0);
-    FragColor = vec4(color * mask * uExposure, 1.0);
+
+    // Затухание по расстоянию до камеры: далёкие объекты бледнеют и пропадают.
+    // Работает только в ASCII-режиме и только при включённом эффекте.
+    float fade = 1.0;
+    if (uFadeEnabled == 1 && uFadeIntensity > 0.0) {
+        // Минимум по пяти точкам: на краю силуэта центр ячейки может попасть
+        // в фон, тогда как часть клетки ещё занята объектом.
+        float dist = linearDepth(cellCenterUv);
+        dist = min(dist, linearDepth(cellCenterUv + vec2(-off.x, -off.y)));
+        dist = min(dist, linearDepth(cellCenterUv + vec2( off.x, -off.y)));
+        dist = min(dist, linearDepth(cellCenterUv + vec2(-off.x,  off.y)));
+        dist = min(dist, linearDepth(cellCenterUv + vec2( off.x,  off.y)));
+
+        if (dist < 1.0e8) {
+            float t = clamp((dist - uFadeStart) / max(uFadeEnd - uFadeStart, 1.0e-4), 0.0, 1.0);
+            fade = mix(1.0, 1.0 - t, uFadeIntensity);
+        }
+    }
+
+    FragColor = vec4(color * mask * uExposure * fade, 1.0);
 }

@@ -13,7 +13,7 @@ import static org.lwjgl.opengl.GL30.*;
 public class Framebuffer {
     private int fbo;
     private int colorTexture;
-    private int depthBuffer;
+    private int depthTexture;
     private int width;
     private int height;
 
@@ -40,11 +40,17 @@ public class Framebuffer {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTexture, 0);
 
-        // Буфер глубины, чтобы объекты в FBO тоже правильно перекрывались.
-        depthBuffer = glGenRenderbuffers();
-        glBindRenderbuffer(GL_RENDERBUFFER, depthBuffer);
-        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, width, height);
-        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthBuffer);
+        // Глубина хранится текстурой, а не renderbuffer: ASCII-проход читает её,
+        // чтобы определить расстояние до поверхности и плавно погасить далёкие символы.
+        depthTexture = glGenTextures();
+        glBindTexture(GL_TEXTURE_2D, depthTexture);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, width, height, 0,
+                GL_DEPTH_COMPONENT, GL_FLOAT, (ByteBuffer) null);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthTexture, 0);
 
         if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
             throw new IllegalStateException("Framebuffer is not complete");
@@ -62,6 +68,11 @@ public class Framebuffer {
         return colorTexture;
     }
 
+    // Текстура глубины — нужна ASCII-проходу для затухания по расстоянию.
+    public int depthTexture() {
+        return depthTexture;
+    }
+
     public void generateMipmaps() {
         glBindTexture(GL_TEXTURE_2D, colorTexture);
         glGenerateMipmap(GL_TEXTURE_2D);
@@ -72,9 +83,9 @@ public class Framebuffer {
             glDeleteTextures(colorTexture);
             colorTexture = 0;
         }
-        if (depthBuffer != 0) {
-            glDeleteRenderbuffers(depthBuffer);
-            depthBuffer = 0;
+        if (depthTexture != 0) {
+            glDeleteTextures(depthTexture);
+            depthTexture = 0;
         }
         if (fbo != 0) {
             glDeleteFramebuffers(fbo);

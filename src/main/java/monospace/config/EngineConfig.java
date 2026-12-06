@@ -45,6 +45,12 @@ public final class EngineConfig {
     public final float glyphGain;
     public final float glyphBackground;
     public final float asciiExposure;
+    // Затухание по расстоянию: ближе fadeStart — символ полной яркости,
+    // дальше fadeEnd — символ полностью гаснет. intensity задаёт силу эффекта.
+    public final boolean fadeEnabled;
+    public final float fadeStart;
+    public final float fadeEnd;
+    public final float fadeIntensity;
 
     // --- Освещение ---
     public final float ambientR;
@@ -89,6 +95,19 @@ public final class EngineConfig {
         glyphGain = reader.floatValue("ascii.glyphGain", 1.1f, 0f, 8f);
         glyphBackground = reader.floatValue("ascii.background", 0f, 0f, 1f);
         asciiExposure = reader.floatValue("ascii.exposure", 1.0f, 0f, 8f);
+
+        fadeEnabled = reader.boolValue("ascii.fadeEnabled", true);
+        fadeStart = reader.floatValue("ascii.fadeStart", 3.5f, 0f, 10000f);
+        float configuredEnd = reader.floatValue("ascii.fadeEnd", 14.0f, 0f, 10000f);
+        if (configuredEnd <= fadeStart) {
+            // Конец должен быть дальше начала, иначе деление на ноль в шейдере.
+            fadeEnd = fadeStart + 0.001f;
+            reader.warn("ascii.fadeEnd must be greater than ascii.fadeStart, using "
+                    + fadeEnd);
+        } else {
+            fadeEnd = configuredEnd;
+        }
+        fadeIntensity = reader.floatValue("ascii.fadeIntensity", 0.85f, 0f, 1f);
 
         float[] ambient = reader.vector("lighting.ambient", new float[] {0.25f, 0.25f, 0.30f});
         ambientR = ambient[0];
