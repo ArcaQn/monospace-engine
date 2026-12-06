@@ -60,6 +60,8 @@ public class Window {
     private Camera camera;
     private Scene scene;
     private Renderer renderer;
+    // Чанки мира: подгружаются и выгружаются каждый кадр по позиции камеры.
+    private WorldChunks worldChunks;
 
     private int frameCount;
 
@@ -132,7 +134,7 @@ public class Window {
         System.out.println("Renderer: " + glGetString(GL_RENDERER));
 
         scene = new Scene();
-        DemoScene.build(scene, config);
+        worldChunks = DemoScene.build(scene, config);
 
         renderer = new Renderer(config, framebufferWidth, framebufferHeight);
 
@@ -263,6 +265,7 @@ public class Window {
                     - Math.max(pressed(GLFW_KEY_LEFT_SHIFT), pressed(GLFW_KEY_RIGHT_SHIFT));
 
             camera.update(deltaTime, turn, forward, strafe, vertical);
+            worldChunks.update(camera.position().x, camera.position().y, camera.position().z);
             renderer.render(scene, camera);
 
             // Отладочный скриншот на 3-м кадре.

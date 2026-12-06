@@ -70,12 +70,17 @@ public final class EngineConfig {
 
     // --- Мир ---
     public final long worldSeed;
-    public final int worldSizeX;
-    public final int worldSizeZ;
-    public final int worldMaxHeight;
     public final float worldAmplitude;
     public final float worldFrequency;
     public final float worldSurfaceOffsetY;
+
+    // --- Чанки ---
+    // Горизонтальный размер чанка и высота вертикальной секции в блоках.
+    public final int chunkSizeXZ;
+    public final int chunkSectionHeight;
+    // Радиус подгрузки в чанках: по горизонтали и по вертикали.
+    public final int chunkLoadRadiusXZ;
+    public final int chunkLoadRadiusY;
 
     // --- Отладка ---
     public final boolean smokeTest;
@@ -150,12 +155,15 @@ public final class EngineConfig {
 
         // Мир: seed определяет, каким получится рельеф.
         worldSeed = reader.longValue("world.seed", 1337L);
-        worldSizeX = reader.intValue("world.sizeX", 64, 8, 512);
-        worldSizeZ = reader.intValue("world.sizeZ", 64, 8, 512);
-        worldMaxHeight = reader.intValue("world.maxHeight", 16, 4, 128);
         worldAmplitude = reader.floatValue("world.amplitude", 4.0f, 0.0f, 64.0f);
         worldFrequency = reader.floatValue("world.frequency", 0.06f, 0.001f, 1.0f);
-        worldSurfaceOffsetY = reader.floatValue("world.surfaceOffsetY", -3.5f, -128.0f, 128.0f);
+        worldSurfaceOffsetY = reader.floatValue("world.surfaceOffsetY", -8.0f, -128.0f, 128.0f);
+
+        // Чанки: горизонтальный размер и высота секции.
+        chunkSizeXZ = reader.intValue("chunk.sizeXZ", 16, 4, 64);
+        chunkSectionHeight = reader.intValue("chunk.sectionHeight", 256, 16, 1024);
+        chunkLoadRadiusXZ = reader.intValue("chunk.loadRadiusXZ", 1, 0, 8);
+        chunkLoadRadiusY = reader.intValue("chunk.loadRadiusY", 1, 0, 4);
 
         smokeTest = reader.boolValue("debug.smokeTest", false);
         smokeFrames = reader.intValue("debug.smokeFrames", 120, 1, 100000);

@@ -10,10 +10,8 @@ import monospace.model.ModelLoader;
 import monospace.scene.GameObject;
 import monospace.scene.Light;
 import monospace.scene.Scene;
-import monospace.world.BlockType;
-import monospace.world.World;
-import monospace.world.WorldGenerator;
-import monospace.world.WorldMesher;
+import monospace.world.chunk.ChunkManager;
+import monospace.world.chunk.TerrainGenerator;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -21,10 +19,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
- * Собирает демонстрационную сцену: модели из каталога, пол, светящийся куб и свет.
+ * Собирает демонстрационную сцену: чанки мира, модели из каталога и свет.
  * Отдельный класс, чтобы окно не знало, из чего состоит сцена.
  */
 public final class DemoScene {
@@ -35,39 +32,34 @@ public final class DemoScene {
     private DemoScene() {
     }
 
-    public static void build(Scene scene, EngineConfig config) {
+    /**
+     * Строит сцену и возвращает управление чанками: их нужно обновлять каждый
+     * кадр, поэтому окно хранит возвращённый объект.
+     */
+    public static WorldChunks build(Scene scene, EngineConfig config) {
         setUpLighting(scene, config);
 
-        // Мир генерируется до объектов: их нужно поставить на его поверхность.
-        World world = WorldGenerator.generate(config.worldSeed, config.worldSizeX, config.worldSizeZ,
-                config.worldMaxHeight, config.worldAmplitude, config.worldFrequency,
-                config.worldSurfaceOffsetY);
-        System.out.println("World generated: seed=" + world.seed()
-                + ", size=" + world.sizeX() + "x" + world.sizeZ()
-                + ", blocks=" + world.blockCount());
-        int worldVertices = addWorldToScene(scene, world);
-        System.out.println("World mesh: " + worldVertices + " vertices");
+        // Генератор рельефа — чистая функция от координат и seed.
+        TerrainGenerator generator = new TerrainGenerator(
+                config.worldSeed, config.worldAmplitude, config.worldFrequency,
+                config.worldSurfaceOffsetY, List.of());
+        ChunkManager manager = new ChunkManager(generator,
+                config.chunkSizeXZ, config.chunkSectionHeight,
+                config.chunkLoadRadiusXZ, config.chunkLoadRadiusY);
+
+        System.out.println("World: seed=" + config.worldSeed
+                + ", chunk=" + config.chunkSizeXZ + "x" + config.chunkSectionHeight
+                + "x" + config.chunkSizeXZ
+                + ", radius=" + config.chunkLoadRadiusXZ + "/" + config.chunkLoadRadiusY);
+
+        WorldChunks worldChunks = new WorldChunks(manager, scene);
 
         List<LoadedModel> models = loadAllModels(findModelFiles(config));
         if (!models.isEmpty()) {
-            layoutModels(scene, models, world);
+            layoutModels(scene, models, generator);
         }
-    }
 
-    // Из блоков мира собираются отдельные объекты — по одному на тип блока,
-    // потому что материал в сцене один на объект. Возвращает число вершин.
-    private static int addWorldToScene(Scene scene, World world) {
-        Map<BlockType, MeshData> meshes = WorldMesher.build(world);
-        int vertices = 0;
-        for (Map.Entry<BlockType, MeshData> entry : meshes.entrySet()) {
-            BlockType type = entry.getKey();
-            GameObject object = new GameObject("world_" + type.name().toLowerCase());
-            object.setMesh(new Mesh(entry.getValue()));
-            object.setMaterial(new Material().setColor(type.red(), type.green(), type.blue()));
-            scene.add(object);
-            vertices += entry.getValue().positions.length / 3;
-        }
-        return vertices;
+        return worldChunks;
     }
 
     private static void setUpLighting(Scene scene, EngineConfig config) {
@@ -118,7 +110,7 @@ public final class DemoScene {
     }
 
     // Раскладывает модели в ряд по X, центрируя весь ряд в начале координат.
-    private static void layoutModels(Scene scene, List<LoadedModel> models, World world) {
+    private static void layoutModels(Scene scene, List<LoadedModel> models, TerrainGenerator generator) {
         float totalWidth = 0f;
         for (LoadedModel m : models) {
             float[] bounds = boundsX(m.model());
@@ -129,15 +121,17 @@ public final class DemoScene {
         float cursor = -totalWidth / 2f;
         for (LoadedModel m : models) {
             float[] bounds = boundsX(m.model());
-            addModelToScene(scene, m, cursor - bounds[0], world);
+            addModelToScene(scene, m, cursor - bounds[0], generator);
             cursor += (bounds[1] - bounds[0]) + MODEL_GAP;
         }
     }
 
     // Создаёт объекты сцены для всех сеток одной модели и ставит их на рельеф.
-    private static void addModelToScene(Scene scene, LoadedModel loaded, float xOffset, World world) {
+    private static void addModelToScene(Scene scene, LoadedModel loaded, float xOffset,
+                                        TerrainGenerator generator) {
         Model model = loaded.model();
-        float surfaceY = world.surfaceY(xOffset, 0.0f);
+        // Поверхность — верхняя грань верхнего блока колонки, поэтому +1.
+        int surfaceY = generator.surfaceHeight((int) Math.floor(xOffset), 0) + 1;
         for (int i = 0; i < model.meshes.size(); i++) {
             GameObject object = new GameObject(loaded.name() + "_" + i);
             object.setMesh(new Mesh(model.meshes.get(i)));
