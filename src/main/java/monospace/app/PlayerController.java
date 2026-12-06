@@ -163,6 +163,22 @@ public final class PlayerController {
         return feetY;
     }
 
+    // Пересекается ли блок с телом игрока. Нужно, чтобы нельзя было поставить
+    // блок внутрь себя и застрять.
+    public boolean overlapsBlock(Camera camera, int blockX, int blockY, int blockZ) {
+        Vector3f position = camera.position();
+        float feetX = position.x;
+        float feetY = position.y - EYE_HEIGHT;
+        float feetZ = position.z;
+
+        return blockX + 1.0f > feetX - HALF_WIDTH
+                && blockX < feetX + HALF_WIDTH
+                && blockY + 1.0f > feetY
+                && blockY < feetY + BODY_HEIGHT
+                && blockZ + 1.0f > feetZ - HALF_WIDTH
+                && blockZ < feetZ + HALF_WIDTH;
+    }
+
     // Свободна ли коробка игрока в указанной точке (координаты ног).
     private boolean isFree(float feetX, float feetY, float feetZ) {
         float minX = feetX - HALF_WIDTH;

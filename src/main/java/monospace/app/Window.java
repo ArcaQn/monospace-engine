@@ -141,8 +141,8 @@ public class Window {
 
         scene = new Scene();
         worldChunks = DemoScene.build(scene, config);
-        blockInteraction = new BlockInteraction(worldChunks.manager(), scene, config);
         player = new PlayerController(worldChunks.manager());
+        blockInteraction = new BlockInteraction(worldChunks.manager(), scene, config, player);
 
         renderer = new Renderer(config, framebufferWidth, framebufferHeight);
 

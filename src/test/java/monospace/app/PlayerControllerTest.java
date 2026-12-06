@@ -127,6 +127,32 @@ class PlayerControllerTest {
     }
 
     @Test
+    void blockInsidePlayerIsDetected() {
+        ChunkManager world = world();
+        PlayerController player = new PlayerController(world);
+        Camera camera = new Camera(true);
+
+        // Приземляемся, чтобы позиция была предсказуемой.
+        for (int i = 0; i < 120; i++) {
+            player.update(camera, STEP, 0, 0, 0, 0);
+        }
+
+        int blockX = (int) Math.floor(camera.position().x);
+        int blockZ = (int) Math.floor(camera.position().z);
+        int feetBlockY = (int) Math.floor(camera.position().y - EYE_HEIGHT);
+        int headBlockY = feetBlockY + 1;
+
+        // Блок в ногах и на уровне головы пересекается с телом — ставить нельзя.
+        assertTrue(player.overlapsBlock(camera, blockX, feetBlockY, blockZ));
+        assertTrue(player.overlapsBlock(camera, blockX, headBlockY, blockZ));
+
+        // Блок на два блока выше — уже не мешает.
+        assertFalse(player.overlapsBlock(camera, blockX, headBlockY + 2, blockZ));
+        // И на два блока в стороне — тоже.
+        assertFalse(player.overlapsBlock(camera, blockX + 2, feetBlockY, blockZ));
+    }
+
+    @Test
     void fastFallDoesNotTunnelThroughGround() {
         ChunkManager world = world();
         PlayerController player = new PlayerController(world);

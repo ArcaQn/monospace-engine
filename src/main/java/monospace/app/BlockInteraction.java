@@ -38,6 +38,7 @@ public final class BlockInteraction {
     private final ChunkManager manager;
     private final Scene scene;
     private final EngineConfig config;
+    private final PlayerController player;
 
     // Материал на тип блока общий: цвет берётся из BlockType.
     private final Map<BlockType, Material> materials = new EnumMap<>(BlockType.class);
@@ -47,10 +48,12 @@ public final class BlockInteraction {
     private float breakProgress;
     private boolean previousPlaceHeld;
 
-    public BlockInteraction(ChunkManager manager, Scene scene, EngineConfig config) {
+    public BlockInteraction(ChunkManager manager, Scene scene, EngineConfig config,
+                            PlayerController player) {
         this.manager = manager;
         this.scene = scene;
         this.config = config;
+        this.player = player;
 
         for (BlockType type : BlockType.values()) {
             if (type.solid()) {
@@ -67,7 +70,7 @@ public final class BlockInteraction {
     public void update(Camera camera, float deltaTime, boolean breakHeld, boolean placeHeld) {
         updateTarget(camera);
         updateBreaking(deltaTime, breakHeld);
-        updatePlacing(placeHeld);
+        updatePlacing(camera, placeHeld);
         updateEffects(deltaTime);
     }
 
@@ -97,7 +100,7 @@ public final class BlockInteraction {
         }
     }
 
-    private void updatePlacing(boolean held) {
+    private void updatePlacing(Camera camera, boolean held) {
         // Установка срабатывает по нажатию, а не по удержанию.
         boolean pressed = held && !previousPlaceHeld;
         previousPlaceHeld = held;
@@ -109,6 +112,10 @@ public final class BlockInteraction {
         int y = target.neighbourY();
         int z = target.neighbourZ();
         if (manager.blockAt(x, y, z) != BlockType.AIR) {
+            return;
+        }
+        // Нельзя ставить блок внутрь себя: иначе игрок застревает в стене.
+        if (player.overlapsBlock(camera, x, y, z)) {
             return;
         }
 
