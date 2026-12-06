@@ -165,6 +165,11 @@ public class Window {
                 renderer.nextPalette();
             }
 
+            // F5 — затухание далёких символов в ASCII-режиме.
+            if (key == GLFW_KEY_F5 && action == GLFW_PRESS) {
+                renderer.toggleFade();
+            }
+
             // Z/X — размер ячейки ASCII; повтор при удержании.
             if (key == GLFW_KEY_Z && (action == GLFW_PRESS || action == GLFW_REPEAT)) {
                 renderer.shrinkCell();

@@ -51,6 +51,7 @@ public class Renderer {
     private int paletteIndex = 0;
     private boolean asciiMode;
     private boolean shadowsEnabled;
+    private boolean fadeEnabled;
     private int cellSize;
 
     public Renderer(EngineConfig config, int width, int height) throws IOException {
@@ -59,6 +60,7 @@ public class Renderer {
         this.height = height;
         this.asciiMode = config.asciiEnabled;
         this.shadowsEnabled = config.shadows;
+        this.fadeEnabled = config.fadeEnabled;
         this.cellSize = config.cellSize;
 
         sceneShader = Shader.load("/shaders/lit.vert", "/shaders/lit.frag");
@@ -93,6 +95,11 @@ public class Renderer {
 
     public void toggleShadows() {
         shadowsEnabled = !shadowsEnabled;
+    }
+
+    // F5 — затухание далёких символов в ASCII-режиме.
+    public void toggleFade() {
+        fadeEnabled = !fadeEnabled;
     }
 
     public int cellSize() {
@@ -247,7 +254,7 @@ public class Renderer {
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, framebuffer.depthTexture());
         asciiShader.setInt("uDepth", 3);
         asciiShader.setVector2f("uNearFar", camera.nearPlane(), camera.farPlane());
-        asciiShader.setInt("uFadeEnabled", config.fadeEnabled ? 1 : 0);
+        asciiShader.setInt("uFadeEnabled", fadeEnabled ? 1 : 0);
         asciiShader.setFloat("uFadeStart", config.fadeStart);
         asciiShader.setFloat("uFadeEnd", config.fadeEnd);
         asciiShader.setFloat("uFadeIntensity", config.fadeIntensity);
