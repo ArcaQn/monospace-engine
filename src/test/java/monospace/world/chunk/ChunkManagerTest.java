@@ -180,6 +180,48 @@ class ChunkManagerTest {
     }
 
     @Test
+    void blockEditsSurviveChunkUnload() {
+        ChunkManager manager = manager(1337L, 1, 1, List.of());
+        manager.update(0, 0, 0);
+
+        int surface = manager.generator().surfaceHeight(2, 2);
+        int worldY = surface + 3;
+        assertEquals(BlockType.AIR, manager.blockAt(2, worldY, 2));
+
+        // Игрок ставит блок.
+        assertTrue(manager.setBlock(2, worldY, 2, BlockType.STONE));
+
+        // Уходим далеко: чанк выгружается.
+        manager.update(SIZE_XZ * 20, 0, 0);
+        manager.takeUnloaded();
+
+        // В выгруженном чанке блок всё ещё известен по сохранённым изменениям.
+        assertEquals(BlockType.STONE, manager.blockAt(2, worldY, 2));
+
+        // Возвращаемся: чанк генерируется заново, постройка должна остаться.
+        manager.update(0, 0, 0);
+        assertEquals(BlockType.STONE, manager.blockAt(2, worldY, 2));
+    }
+
+    @Test
+    void blockEditsWorkInNegativeCoordinates() {
+        ChunkManager manager = manager(1337L, 1, 1, List.of());
+        manager.update(-5, -5, -5);
+
+        int surface = manager.generator().surfaceHeight(-5, -5);
+        int worldY = surface + 2;
+        assertEquals(BlockType.AIR, manager.blockAt(-5, worldY, -5));
+
+        assertTrue(manager.setBlock(-5, worldY, -5, BlockType.STONE));
+        assertEquals(BlockType.STONE, manager.blockAt(-5, worldY, -5));
+
+        // Уходим и возвращаемся: изменение должно сохраниться.
+        manager.update(SIZE_XZ * 20, -5, -5);
+        manager.update(-5, -5, -5);
+        assertEquals(BlockType.STONE, manager.blockAt(-5, worldY, -5));
+    }
+
+    @Test
     void structureCanCrossChunkBorder() {
         // Структура ставит блоки по мировым координатам: часть попадает в чанк 0,
         // часть — в чанк 1, то есть структура пересекает границу.

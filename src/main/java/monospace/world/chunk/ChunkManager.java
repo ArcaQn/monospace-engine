@@ -36,6 +36,9 @@ public final class ChunkManager implements BlockAccess {
     private final Deque<Chunk> unloaded = new ArrayDeque<>();
     // Чанки, у которых изменились блоки и которым нужно пересобрать геометрию.
     private final Set<ChunkPos> dirty = new LinkedHashSet<>();
+    // Изменения игрока по чанкам: переживают выгрузку. Ключ — позиция блока.
+    // Хранятся только изменённые блоки, а не весь чанк.
+    private final Map<ChunkPos, Map<BlockPos, BlockType>> edits = new HashMap<>();
 
     private ChunkPos center;
 
@@ -90,6 +93,9 @@ public final class ChunkManager implements BlockAccess {
                     }
                     Chunk chunk = new Chunk(pos, sizeXZ, sizeY);
                     generator.generate(chunk);
+                    // Возвращаем изменения игрока: иначе постройки исчезали бы
+                    // после выгрузки и повторной загрузки чанка.
+                    applyEdits(chunk);
                     chunks.put(pos, chunk);
                     loaded.add(chunk);
                 }
@@ -140,6 +146,21 @@ public final class ChunkManager implements BlockAccess {
         return chunks.get(pos);
     }
 
+    // Записывает сохранённые изменения игрока в только что сгенерированный чанк.
+    private void applyEdits(Chunk chunk) {
+        Map<BlockPos, BlockType> chunkEdits = edits.get(chunk.pos());
+        if (chunkEdits == null || chunkEdits.isEmpty()) {
+            return;
+        }
+        for (Map.Entry<BlockPos, BlockType> entry : chunkEdits.entrySet()) {
+            BlockPos block = entry.getKey();
+            chunk.set(block.x() - chunk.worldMinX(),
+                    block.y() - chunk.worldMinY(),
+                    block.z() - chunk.worldMinZ(),
+                    entry.getValue());
+        }
+    }
+
     /**
      * Меняет блок в мире. Возвращает false, если чанк не загружен или блок уже такой.
      *
@@ -161,6 +182,9 @@ public final class ChunkManager implements BlockAccess {
         }
 
         chunk.set(localX, localY, localZ, type);
+        // Запоминаем изменение: оно должно пережить выгрузку чанка.
+        edits.computeIfAbsent(pos, key -> new HashMap<>())
+                .put(new BlockPos(worldX, worldY, worldZ), type);
         markDirty(pos);
 
         // Блок на границе чанка — сосед тоже нужно перестроить.
@@ -211,8 +235,15 @@ public final class ChunkManager implements BlockAccess {
             int localZ = worldZ - chunk.worldMinZ();
             return chunk.get(localX, localY, localZ);
         }
-        // Чанк ещё не загружен: отвечаем по правилам генерации. Так грани на
-        // стыках не зависят от порядка подгрузки.
+        // Чанк ещё не загружен: сначала смотрим изменения игрока, потом генератор.
+        // Так новый блок остаётся видимым и за границей загруженного радиуса.
+        Map<BlockPos, BlockType> chunkEdits = edits.get(pos);
+        if (chunkEdits != null) {
+            BlockType edited = chunkEdits.get(new BlockPos(worldX, worldY, worldZ));
+            if (edited != null) {
+                return edited;
+            }
+        }
         return generator.blockAt(worldX, worldY, worldZ);
     }
 }

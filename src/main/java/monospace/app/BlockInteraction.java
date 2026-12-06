@@ -47,6 +47,8 @@ public final class BlockInteraction {
     private BlockHit target;
     private float breakProgress;
     private boolean previousPlaceHeld;
+    // Блок, на котором сейчас копится прогресс разрушения.
+    private BlockHit breakingBlock;
 
     public BlockInteraction(ChunkManager manager, Scene scene, EngineConfig config,
                             PlayerController player) {
@@ -84,7 +86,18 @@ public final class BlockInteraction {
     private void updateBreaking(float deltaTime, boolean held) {
         if (!held || target == null) {
             breakProgress = 0.0f;
+            breakingBlock = null;
             return;
+        }
+
+        // Если прицел перешёл на другой блок, прогресс начинается заново:
+        // иначе можно «накопить» удержание на одном блоке и сломать соседний.
+        if (breakingBlock == null
+                || breakingBlock.x() != target.x()
+                || breakingBlock.y() != target.y()
+                || breakingBlock.z() != target.z()) {
+            breakProgress = 0.0f;
+            breakingBlock = target;
         }
 
         breakProgress += deltaTime;
@@ -94,6 +107,7 @@ public final class BlockInteraction {
 
         // Задержка вышла — блок исчезает, а на его месте проигрывается анимация.
         breakProgress = 0.0f;
+        breakingBlock = null;
         BlockType type = manager.blockAt(target.x(), target.y(), target.z());
         if (manager.setBlock(target.x(), target.y(), target.z(), BlockType.AIR)) {
             spawnEffect(target.x(), target.y(), target.z(), type, false);
