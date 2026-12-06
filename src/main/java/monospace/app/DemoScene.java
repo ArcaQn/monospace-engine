@@ -49,14 +49,9 @@ public final class DemoScene {
         System.out.println("World mesh: " + worldVertices + " vertices");
 
         List<LoadedModel> models = loadAllModels(findModelFiles(config));
-        if (models.isEmpty()) {
-            // Моделей нет — показываем куб, чтобы программа работала и без файлов.
-            addPlaceholderCube(scene, world);
-        } else {
+        if (!models.isEmpty()) {
             layoutModels(scene, models, world);
         }
-
-        addEmissiveCube(scene, world);
     }
 
     // Из блоков мира собираются отдельные объекты — по одному на тип блока,
@@ -75,14 +70,6 @@ public final class DemoScene {
         return vertices;
     }
 
-    private static void addPlaceholderCube(Scene scene, World world) {
-        GameObject cube = new GameObject("cube");
-        cube.setMesh(new Mesh(cubeMeshData()));
-        cube.setMaterial(new Material().setTexture(checkerTexture()));
-        cube.transform().setPosition(0.0f, world.surfaceY(0.0f, 0.0f) + 0.5f, 0.0f);
-        scene.add(cube);
-    }
-
     private static void setUpLighting(Scene scene, EngineConfig config) {
         scene.setAmbient(config.ambientR, config.ambientG, config.ambientB);
 
@@ -95,19 +82,6 @@ public final class DemoScene {
         scene.sun().direction.set(config.sunDirX, config.sunDirY, config.sunDirZ);
         scene.sun().color.set(config.sunR, config.sunG, config.sunB);
         scene.sun().intensity = config.sunIntensity;
-    }
-
-    // Любой объект может быть источником света: цвет + яркость излучения.
-    private static void addEmissiveCube(Scene scene, World world) {
-        GameObject emissive = new GameObject("emissive");
-        emissive.setMesh(new Mesh(cubeMeshData()));
-        emissive.setMaterial(new Material()
-                .setColor(1.0f, 0.2f, 0.2f)
-                .setEmissive(1.0f, 0.1f, 0.05f, 0.5f));
-        emissive.transform()
-                .setPosition(0.0f, world.surfaceY(0.0f, 0.0f) + 3.5f, 0.0f)
-                .setScale(0.4f, 0.4f, 0.4f);
-        scene.add(emissive);
     }
 
     // --- Работа с моделями ---
@@ -185,65 +159,6 @@ public final class DemoScene {
             }
         }
         return min <= max ? new float[] {min, max} : new float[] {0f, 0f};
-    }
-
-    // --- Процедурная геометрия и текстуры ---
-
-    // Процедурный куб 1x1x1 с UV и индексами (по 4 вершины на грань,
-    // чтобы у каждой грани были свои текстурные координаты).
-    private static MeshData cubeMeshData() {
-        float[] positions = {
-                // передняя грань (z = +0.5)
-                -0.5f, -0.5f,  0.5f,   0.5f, -0.5f,  0.5f,   0.5f,  0.5f,  0.5f,  -0.5f,  0.5f,  0.5f,
-                // задняя грань (z = -0.5)
-                -0.5f, -0.5f, -0.5f,  -0.5f,  0.5f, -0.5f,   0.5f,  0.5f, -0.5f,   0.5f, -0.5f, -0.5f,
-                // левая грань (x = -0.5)
-                -0.5f, -0.5f, -0.5f,  -0.5f, -0.5f,  0.5f,  -0.5f,  0.5f,  0.5f,  -0.5f,  0.5f, -0.5f,
-                // правая грань (x = +0.5)
-                 0.5f, -0.5f,  0.5f,   0.5f, -0.5f, -0.5f,   0.5f,  0.5f, -0.5f,   0.5f,  0.5f,  0.5f,
-                // нижняя грань (y = -0.5)
-                -0.5f, -0.5f, -0.5f,   0.5f, -0.5f, -0.5f,   0.5f, -0.5f,  0.5f,  -0.5f, -0.5f,  0.5f,
-                // верхняя грань (y = +0.5)
-                -0.5f,  0.5f,  0.5f,   0.5f,  0.5f,  0.5f,   0.5f,  0.5f, -0.5f,  -0.5f,  0.5f, -0.5f
-        };
-        float[] uvs = {
-                0, 0,  1, 0,  1, 1,  0, 1,
-                0, 0,  1, 0,  1, 1,  0, 1,
-                0, 0,  1, 0,  1, 1,  0, 1,
-                0, 0,  1, 0,  1, 1,  0, 1,
-                0, 0,  1, 0,  1, 1,  0, 1,
-                0, 0,  1, 0,  1, 1,  0, 1
-        };
-        int[] indices = {
-                 0,  1,  2,   0,  2,  3,   // передняя
-                 4,  5,  6,   4,  6,  7,   // задняя
-                 8,  9, 10,   8, 10, 11,   // левая
-                12, 13, 14,  12, 14, 15,   // правая
-                16, 17, 18,  16, 18, 19,   // нижняя
-                20, 21, 22,  20, 22, 23    // верхняя
-        };
-        return new MeshData(positions, uvs, indices);
-    }
-
-    // Процедурная шахматная текстура 128x128 — для проверки пути загрузки текстур.
-    private static Texture checkerTexture() {
-        int cells = 8;
-        int cellSize = 16;
-        int size = cells * cellSize;
-        byte[] pixels = new byte[size * size * 4];
-
-        for (int y = 0; y < size; y++) {
-            for (int x = 0; x < size; x++) {
-                boolean bright = ((x / cellSize) + (y / cellSize)) % 2 == 0;
-                byte value = (byte) (bright ? 235 : 45);
-                int index = (y * size + x) * 4;
-                pixels[index] = value;
-                pixels[index + 1] = value;
-                pixels[index + 2] = value;
-                pixels[index + 3] = (byte) 255;
-            }
-        }
-        return Texture.fromRgba(size, size, pixels);
     }
 
     // Модель с именем файла — для раскладки в сцене.
