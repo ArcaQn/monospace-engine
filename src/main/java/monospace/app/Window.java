@@ -66,6 +66,8 @@ public class Window {
     private WorldChunks worldChunks;
     // Установка и разрушение блоков.
     private BlockInteraction blockInteraction;
+    // Движение игрока: гравитация и коллизии.
+    private PlayerController player;
 
     private int frameCount;
 
@@ -140,6 +142,7 @@ public class Window {
         scene = new Scene();
         worldChunks = DemoScene.build(scene, config);
         blockInteraction = new BlockInteraction(worldChunks.manager(), scene, config);
+        player = new PlayerController(worldChunks.manager());
 
         renderer = new Renderer(config, framebufferWidth, framebufferHeight);
 
@@ -172,8 +175,14 @@ public class Window {
                 renderer.toggleFade();
             }
 
+            // F4 — циклическое переключение палитры.
             if (key == GLFW_KEY_F4 && action == GLFW_PRESS) {
                 renderer.nextPalette();
+            }
+
+            // F6 — гравитация вкл/выкл. Только по нажатию: удержание не повторяет.
+            if (key == GLFW_KEY_F6 && action == GLFW_PRESS && player != null) {
+                player.toggleGravity();
             }
 
             // Z/X — размер ячейки ASCII; повтор при удержании.
@@ -277,7 +286,7 @@ public class Window {
             float vertical = pressed(GLFW_KEY_SPACE)
                     - Math.max(pressed(GLFW_KEY_LEFT_SHIFT), pressed(GLFW_KEY_RIGHT_SHIFT));
 
-            camera.update(deltaTime, turn, forward, strafe, vertical);
+            player.update(camera, deltaTime, turn, forward, strafe, vertical);
             worldChunks.update(camera.position().x, camera.position().y, camera.position().z);
 
             // Блоки трогаем только в режиме от первого лица: в облёте ЛКМ

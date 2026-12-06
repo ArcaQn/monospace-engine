@@ -1,0 +1,102 @@
+package monospace.app;
+
+import monospace.camera.Camera;
+import monospace.world.chunk.ChunkManager;
+import monospace.world.chunk.TerrainGenerator;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Проверки игрока: гравитация по умолчанию включена, F6 её переключает,
+ * а коллизии работают независимо от переключателя.
+ */
+class PlayerControllerTest {
+
+    private static final int SIZE_XZ = 16;
+    private static final int SIZE_Y = 256;
+    private static final float STEP = 1.0f / 60.0f;
+    private static final float EYE_HEIGHT = 1.62f;
+
+    private static ChunkManager world() {
+        TerrainGenerator generator = new TerrainGenerator(1337L, 2.5f, 0.06f, -4.0f, List.of());
+        ChunkManager manager = new ChunkManager(generator, SIZE_XZ, SIZE_Y, 1, 1);
+        manager.update(0, 0, 0);
+        return manager;
+    }
+
+    private static float groundTop(ChunkManager world) {
+        return world.generator().surfaceHeight(0, 0) + 1.0f;
+    }
+
+    @Test
+    void gravityIsEnabledByDefault() {
+        PlayerController player = new PlayerController(world());
+        assertTrue(player.gravityEnabled());
+    }
+
+    @Test
+    void toggleSwitchesGravityBothWays() {
+        PlayerController player = new PlayerController(world());
+
+        player.toggleGravity();
+        assertFalse(player.gravityEnabled());
+
+        player.toggleGravity();
+        assertTrue(player.gravityEnabled());
+    }
+
+    @Test
+    void playerFallsAndLandsOnGround() {
+        ChunkManager world = world();
+        PlayerController player = new PlayerController(world);
+        Camera camera = new Camera(true);
+
+        // Даём упасть: двух секунд при 60 кадрах достаточно.
+        for (int i = 0; i < 120; i++) {
+            player.update(camera, STEP, 0, 0, 0, 0);
+        }
+
+        float expectedEyeY = groundTop(world) + EYE_HEIGHT;
+        assertEquals(expectedEyeY, camera.position().y, 0.05f);
+
+        // На земле игрок остаётся на месте: гравитация больше не тянет вниз.
+        float before = camera.position().y;
+        player.update(camera, STEP, 0, 0, 0, 0);
+        assertEquals(before, camera.position().y, 0.01f);
+    }
+
+    @Test
+    void playerDoesNotSinkWithoutGravity() {
+        ChunkManager world = world();
+        PlayerController player = new PlayerController(world);
+        Camera camera = new Camera(true);
+        player.toggleGravity();
+
+        float startY = camera.position().y;
+        player.update(camera, STEP, 0, 0, 0, 0);
+        // Без гравитации и без ввода игрок висит на месте.
+        assertEquals(startY, camera.position().y, 1.0e-4f);
+    }
+
+    @Test
+    void collisionsStayActiveWithoutGravity() {
+        ChunkManager world = world();
+        PlayerController player = new PlayerController(world);
+        Camera camera = new Camera(true);
+        player.toggleGravity();
+
+        // Опускаемся вниз при выключенной гравитации: блоки должны остановить игрока.
+        for (int i = 0; i < 200; i++) {
+            player.update(camera, STEP, 0, 0, 0, -1.0f);
+        }
+
+        float eyeY = camera.position().y;
+        assertEquals(groundTop(world) + EYE_HEIGHT, eyeY, 0.05f);
+    }
+}

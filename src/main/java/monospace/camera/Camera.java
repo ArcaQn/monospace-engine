@@ -161,8 +161,7 @@ public class Camera {
      */
     public void update(float deltaTime, float turn, float forward, float strafe, float vertical) {
         // Поворот: угловая скорость × время, поэтому не зависит от FPS.
-        yaw += turn * TURN_SPEED * deltaTime;
-        updateDirections();
+        rotate(turn, deltaTime);
 
         // Перемещение: скорость × время. W/S — вдоль взгляда (с учётом pitch),
         // A/D — вбок по горизонтали, Space/Shift — строго по мировой оси Y.
@@ -176,6 +175,23 @@ public class Camera {
         else
             position.add(moveDelta);
 
+        updateViewMatrix();
+    }
+
+    // Поворот вокруг вертикальной оси. Вынесен отдельно: в режиме от первого
+    // лица поворот делает физика игрока, а перемещение — она же.
+    public void rotate(float turn, float deltaTime) {
+        yaw += turn * TURN_SPEED * deltaTime;
+        updateViewMatrix();
+    }
+
+    // Прямая установка позиции: так камера управляется физикой игрока.
+    // Работает только в режиме полёта — в облёте позиция вычисляется из цели.
+    public void setPosition(float x, float y, float z) {
+        if (mode != Mode.FIRST_PERSON) {
+            return;
+        }
+        position.set(x, y, z);
         updateViewMatrix();
     }
 
