@@ -26,11 +26,17 @@ public final class PlayerController {
     // Ускорение свободного падения и предел скорости падения.
     private static final float GRAVITY = 24.0f;
     private static final float MAX_FALL_SPEED = 50.0f;
+    // Начальная скорость прыжка: высота = v^2 / (2g) ≈ 1.3 блока при g = 24.
+    private static final float JUMP_SPEED = 8.0f;
+    // Дробление шага при перемещении: за один подшаг игрок не должен перескочить блок.
+    private static final float MAX_SUBSTEP = 0.4f;
 
     private final ChunkManager world;
 
     private boolean gravityEnabled = true;
     private float velocityY;
+    private boolean onGround;
+    private boolean previousJumpHeld;
 
     public PlayerController(ChunkManager world) {
         this.world = world;
@@ -91,37 +97,70 @@ public final class PlayerController {
         float feetY = position.y - EYE_HEIGHT;
         float feetZ = position.z;
 
+        boolean jumpHeld = vertical > 0.0f;
         float deltaY;
         if (gravityEnabled) {
+            // Прыжок — по нажатию: удержание не подбрасывает повторно.
+            if (jumpHeld && !previousJumpHeld && onGround) {
+                velocityY = JUMP_SPEED;
+                onGround = false;
+            }
             velocityY = Math.max(-MAX_FALL_SPEED, velocityY - GRAVITY * deltaTime);
             deltaY = velocityY * deltaTime;
-            // При включённой гравитации подъём и спуск с клавиш не работают.
-            vertical = 0.0f;
         } else {
             velocityY = 0.0f;
+            onGround = false;
             deltaY = vertical * MOVE_SPEED * deltaTime;
         }
+        previousJumpHeld = jumpHeld;
 
-        // Движение по осям отдельно: если по одной оси упёрлись в блок,
-        // движение по остальным продолжается — получается скольжение вдоль стены.
-        if (isFree(feetX + deltaX, feetY, feetZ)) {
-            feetX += deltaX;
-        }
-        if (isFree(feetX, feetY, feetZ + deltaZ)) {
-            feetZ += deltaZ;
-        }
-        if (isFree(feetX, feetY + deltaY, feetZ)) {
-            feetY += deltaY;
-        } else if (deltaY < 0.0f) {
-            // Приземление: ставим ноги на верхнюю грань блока, который помешал.
-            feetY = (float) Math.floor(feetY + deltaY) + 1.0f;
-            velocityY = 0.0f;
-        } else {
-            // Удар головой о потолок.
-            velocityY = 0.0f;
-        }
+        // Движение по осям отдельно: упёрлись в блок по одной оси — по остальным
+        // движение продолжается, получается скольжение вдоль стены.
+        feetX = moveHorizontal(feetX, feetY, feetZ, deltaX, true);
+        feetZ = moveHorizontal(feetX, feetY, feetZ, deltaZ, false);
+        feetY = moveVertical(feetX, feetY, feetZ, deltaY);
 
         camera.setPosition(feetX, feetY + EYE_HEIGHT, feetZ);
+    }
+
+    // Двигает по X или Z, дробя шаг: иначе на большой скорости игрок проскочит блок.
+    private float moveHorizontal(float feetX, float feetY, float feetZ, float delta, boolean alongX) {
+        float remaining = delta;
+        while (Math.abs(remaining) > 1.0e-6f) {
+            float step = Math.max(-MAX_SUBSTEP, Math.min(MAX_SUBSTEP, remaining));
+            float nextX = alongX ? feetX + step : feetX;
+            float nextZ = alongX ? feetZ : feetZ + step;
+            if (!isFree(nextX, feetY, nextZ)) {
+                break;
+            }
+            feetX = nextX;
+            feetZ = nextZ;
+            remaining -= step;
+        }
+        return alongX ? feetX : feetZ;
+    }
+
+    // Двигает по Y. При столкновении сверху ставит ноги на грань блока,
+    // снизу — гасит подъём. Дробление шага не даёт провалиться сквозь землю.
+    private float moveVertical(float feetX, float feetY, float feetZ, float deltaY) {
+        float remaining = deltaY;
+        while (Math.abs(remaining) > 1.0e-6f) {
+            float step = Math.max(-MAX_SUBSTEP, Math.min(MAX_SUBSTEP, remaining));
+            if (isFree(feetX, feetY + step, feetZ)) {
+                feetY += step;
+                remaining -= step;
+                continue;
+            }
+
+            if (step < 0.0f) {
+                // Приземление: ноги на верхнюю грань блока, который помешал.
+                feetY = (float) Math.floor(feetY + step) + 1.0f;
+                onGround = true;
+            }
+            velocityY = 0.0f;
+            break;
+        }
+        return feetY;
     }
 
     // Свободна ли коробка игрока в указанной точке (координаты ног).

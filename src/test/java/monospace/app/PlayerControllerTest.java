@@ -85,6 +85,33 @@ class PlayerControllerTest {
     }
 
     @Test
+    void playerJumpsAndReturnsToGround() {
+        ChunkManager world = world();
+        PlayerController player = new PlayerController(world);
+        Camera camera = new Camera(true);
+
+        // Сначала приземляемся.
+        for (int i = 0; i < 120; i++) {
+            player.update(camera, STEP, 0, 0, 0, 0);
+        }
+        float groundEyeY = camera.position().y;
+
+        // Одно нажатие прыжка.
+        player.update(camera, STEP, 0, 0, 0, 1.0f);
+
+        float maxY = camera.position().y;
+        for (int i = 0; i < 120; i++) {
+            player.update(camera, STEP, 0, 0, 0, 0);
+            maxY = Math.max(maxY, camera.position().y);
+        }
+
+        // Высота прыжка при v = 8 и g = 24 — примерно 1.3 блока.
+        assertTrue(maxY - groundEyeY > 0.9f, "jump is too low: " + (maxY - groundEyeY));
+        assertTrue(maxY - groundEyeY < 1.6f, "jump is too high: " + (maxY - groundEyeY));
+        assertEquals(groundEyeY, camera.position().y, 0.05f);
+    }
+
+    @Test
     void collisionsStayActiveWithoutGravity() {
         ChunkManager world = world();
         PlayerController player = new PlayerController(world);
@@ -96,7 +123,26 @@ class PlayerControllerTest {
             player.update(camera, STEP, 0, 0, 0, -1.0f);
         }
 
-        float eyeY = camera.position().y;
-        assertEquals(groundTop(world) + EYE_HEIGHT, eyeY, 0.05f);
+        assertEquals(groundTop(world) + EYE_HEIGHT, camera.position().y, 0.05f);
+    }
+
+    @Test
+    void fastFallDoesNotTunnelThroughGround() {
+        ChunkManager world = world();
+        PlayerController player = new PlayerController(world);
+        Camera camera = new Camera(true);
+
+        // Ставим игрока высоко и роняем крупным шагом времени: за один кадр
+        // он пролетает много блоков, и раньше это приводило к проваливанию.
+        float groundEyeY = groundTop(world) + EYE_HEIGHT;
+        camera.setPosition(0.5f, groundEyeY + 60.0f, 0.5f);
+
+        for (int i = 0; i < 300; i++) {
+            player.update(camera, 0.1f, 0, 0, 0, 0);
+            assertTrue(camera.position().y >= groundEyeY - 0.05f,
+                    "player fell through the ground at frame " + i);
+        }
+
+        assertEquals(groundEyeY, camera.position().y, 0.05f);
     }
 }
