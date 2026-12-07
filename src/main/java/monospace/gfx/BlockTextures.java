@@ -10,19 +10,21 @@ import java.util.Set;
 /**
  * Текстуры блоков: файл из resources или заглушка.
  *
- * У каждого типа блока есть либо путь к картинке, либо заглушка — сплошной
- * цвет блока. Благодаря этому материал всегда с текстурой, и рендеринг не
- * различает «блок с картинкой» и «блок без неё».
- *
- * Файлы ищутся в каталоге ресурсов, например {@code textures/blocks/stone.png}.
- * Если файла нет, в консоль печатается предупреждение и берётся заглушка:
- * игра продолжает работать, а не падает из-за отсутствующей картинки.
+ * Заглушка — тоже настоящая текстура ({@code textures/blocks/placeholder.png}),
+ * а не цвет: так недостающая картинка видна сразу и одинаково во всех режимах
+ * отображения. Если нет самой заглушки, движок не запускается — это ошибка
+ * сборки ресурсов, а не ситуация, которую можно тихо пережить.
  */
 public final class BlockTextures {
+
+    public static final String PLACEHOLDER_PATH = "textures/blocks/placeholder.png";
 
     // Предупреждение печатаем один раз на путь: материалы блоков запрашивают
     // и чанки, и призрак блока, иначе консоль повторяла бы одно и то же.
     private static final Set<String> reportedMissing = new HashSet<>();
+
+    // Байты заглушки читаются один раз; текстура создаётся на каждый материал.
+    private static byte[] placeholderBytes;
 
     private BlockTextures() {
     }
@@ -31,7 +33,7 @@ public final class BlockTextures {
     public static Texture load(BlockType type) {
         String path = type.texturePath();
         if (path == null) {
-            return placeholder(type);
+            return placeholder();
         }
 
         byte[] bytes = readResource(path);
@@ -40,7 +42,7 @@ public final class BlockTextures {
                 System.out.println("Texture not found: " + path
                         + " (block " + type.name() + "), using placeholder");
             }
-            return placeholder(type);
+            return placeholder();
         }
 
         try {
@@ -48,16 +50,32 @@ public final class BlockTextures {
         } catch (RuntimeException e) {
             System.out.println("Failed to load " + path + ": " + e.getMessage()
                     + ", using placeholder");
-            return placeholder(type);
+            return placeholder();
         }
     }
 
-    // Заглушка: сплошной цвет блока без узора. Размер 1x1 — цвет один на всю грань.
-    static Texture placeholder(BlockType type) {
-        byte[] rgba = {
-                toByte(type.red()), toByte(type.green()), toByte(type.blue()), (byte) 255
-        };
-        return Texture.fromRgba(1, 1, rgba);
+    public static Texture placeholder() {
+        return Texture.fromMemory(placeholderBytes());
+    }
+
+    /**
+     * Проверка обязательного ресурса при запуске. Вызывается до создания сцены,
+     * чтобы отсутствие заглушки остановило движок с понятным сообщением,
+     * а не проявилось позже как чёрные блоки.
+     */
+    public static void verifyPlaceholder() {
+        placeholderBytes();
+    }
+
+    private static byte[] placeholderBytes() {
+        if (placeholderBytes == null) {
+            placeholderBytes = readResource(PLACEHOLDER_PATH);
+            if (placeholderBytes == null) {
+                throw new IllegalStateException(
+                        "Placeholder texture is missing: " + PLACEHOLDER_PATH);
+            }
+        }
+        return placeholderBytes;
     }
 
     private static byte[] readResource(String path) {
@@ -66,10 +84,5 @@ public final class BlockTextures {
         } catch (IOException e) {
             return null;
         }
-    }
-
-    private static byte toByte(float value) {
-        int scaled = Math.round(value * 255.0f);
-        return (byte) Math.max(0, Math.min(255, scaled));
     }
 }

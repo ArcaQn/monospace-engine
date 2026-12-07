@@ -75,6 +75,13 @@ class BlockTypeTest {
     }
 
     @Test
+    void placeholderTextureIsBundled() {
+        // Заглушка обязательна: без неё движок не запускается.
+        assertNotNull(getClass().getClassLoader()
+                .getResource("textures/blocks/placeholder.png"));
+    }
+
+    @Test
     void terrainContainsSeveralBlockTypes() {
         TerrainGenerator generator = new TerrainGenerator(1337L, 2.5f, 0.06f, -4.0f, List.of());
         // Секция ниже поверхности: там должны встретиться грунт, камень и руды.

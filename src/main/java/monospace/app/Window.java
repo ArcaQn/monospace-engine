@@ -2,6 +2,7 @@ package monospace.app;
 
 import monospace.camera.Camera;
 import monospace.config.EngineConfig;
+import monospace.gfx.BlockTextures;
 import monospace.render.Renderer;
 import monospace.scene.Scene;
 
@@ -123,6 +124,10 @@ public class Window {
 
         System.out.println("OpenGL: " + glGetString(GL_VERSION));
         System.out.println("Renderer: " + glGetString(GL_RENDERER));
+
+        // Обязательные ресурсы проверяем до сцены: без текстуры-заглушки
+        // движок должен остановиться с понятной ошибкой, а не стартовать.
+        BlockTextures.verifyPlaceholder();
 
         scene = new Scene();
         worldChunks = DemoScene.build(scene, config);
