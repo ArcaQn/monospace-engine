@@ -242,7 +242,10 @@ public class Renderer {
         // компенсируем яркость обратно пропорционально размеру (с ограничением).
         float smallCellBoost = Math.min(2.0f, Math.max(1.0f, 16.0f / cellSize));
         asciiShader.setFloat("uGlyphGain", config.glyphGain * smallCellBoost);
-        asciiShader.setFloat("uBackground", config.glyphBackground);
+        asciiShader.setInt("uBackgroundEnabled", config.asciiBackground ? 1 : 0);
+        // Небо — цвет очистки кадра: в ASCII-режиме он же заливает пустые ячейки.
+        asciiShader.setVector3f("uSkyColor", new Vector3f(config.clearR, config.clearG, config.clearB));
+        asciiShader.setFloat("uBackgroundDark", config.backgroundDarkness);
         asciiShader.setFloat("uExposure", config.asciiExposure * smallCellBoost);
 
         // Затухание по расстоянию: глубина сцены на юните 3.

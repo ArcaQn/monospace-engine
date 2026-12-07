@@ -45,7 +45,10 @@ public final class EngineConfig {
     public final int minCellSize;
     public final int maxCellSize;
     public final float glyphGain;
-    public final float glyphBackground;
+    // Подложка под символами: затемнённый цвет объектов, чтобы символы читались.
+    // Небо — это render.clearColor, отдельного цвета у ASCII-режима нет.
+    public final boolean asciiBackground;
+    public final float backgroundDarkness;
     public final float asciiExposure;
     // Затухание по расстоянию: ближе fadeStart — символ полной яркости,
     // дальше fadeEnd — символ полностью гаснет. intensity задаёт силу эффекта.
@@ -119,7 +122,9 @@ public final class EngineConfig {
         cellSize = reader.intValue("ascii.cellSize", 16, minCellSize, maxCellSize);
         asciiEnabled = reader.boolValue("ascii.enabled", true);
         glyphGain = reader.floatValue("ascii.glyphGain", 1.1f, 0f, 8f);
-        glyphBackground = reader.floatValue("ascii.background", 0f, 0f, 1f);
+        asciiBackground = reader.boolValue("ascii.background", true);
+        // Насколько подложка темнее цвета объекта: 0 — чёрная, 1 — как сам объект.
+        backgroundDarkness = reader.floatValue("ascii.backgroundDarkness", 0.35f, 0f, 1f);
         asciiExposure = reader.floatValue("ascii.exposure", 1.0f, 0f, 8f);
 
         // Чанки читаются раньше затухания: от радиуса подгрузки зависит,

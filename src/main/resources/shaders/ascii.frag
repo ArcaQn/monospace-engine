@@ -12,8 +12,12 @@ uniform int uPaletteIndex;
 // Компенсация яркости: глиф занимает лишь часть ячейки, поэтому без усиления
 // ASCII-картинка выглядит заметно темнее полигональной.
 uniform float uGlyphGain;   // усиление маски символа
-uniform float uBackground;  // подсветка подложки ячейки (0 — чистый чёрный фон)
 uniform float uExposure;    // общая яркость после композиции
+// Градиентная подложка: цвет неба в пустых областях и затемнение цвета
+// объектов под символами.
+uniform int uBackgroundEnabled;
+uniform vec3 uSkyColor;
+uniform float uBackgroundDark;
 // Затухание удалённых объектов: глубина сцены + параметры эффекта из конфига.
 uniform sampler2D uDepth;
 uniform vec2 uNearFar;      // near и far камеры
@@ -56,28 +60,51 @@ void main()
 
     // Дополнительные точки внутри ячейки — для сохранения силуэта на краях.
     vec2 off = 0.25 / cellCount;
-    vec3 q1 = textureLod(uScene, cellCenterUv + vec2(-off.x, -off.y), lod).rgb;
-    vec3 q2 = textureLod(uScene, cellCenterUv + vec2( off.x, -off.y), lod).rgb;
-    vec3 q3 = textureLod(uScene, cellCenterUv + vec2(-off.x,  off.y), lod).rgb;
-    vec3 q4 = textureLod(uScene, cellCenterUv + vec2( off.x,  off.y), lod).rgb;
-
-    // Самая яркая из пяти точек нужна только для проверки «есть ли тут объект»:
-    // так край силуэта не «выедается» фоном.
-    float bestLum = dot(center, LUMA);
-    vec3 candidates[4] = vec3[4](q1, q2, q3, q4);
-    for (int i = 0; i < 4; i++) {
-        bestLum = max(bestLum, dot(candidates[i], LUMA));
-    }
 
     // Для самого символа и его цвета берём центральную точку — она честно
     // описывает эту ячейку, поэтому грани остаются различимыми.
     float lum = dot(center, LUMA);
 
-    // Пустота (чёрный фон) — без символа. Проверяем по самой яркой точке ячейки:
-    // так край силуэта не «выедается» фоном.
-    if (bestLum < 0.015) {
-        FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+    // «Есть ли в ячейке объект» определяем по глубине, а не по яркости:
+    // небо теперь голубое, и по яркости оно неотличимо от светлого объекта.
+    // Минимум по пяти точкам не даёт «съесть» край силуэта.
+    float dist = linearDepth(cellCenterUv);
+    dist = min(dist, linearDepth(cellCenterUv + vec2(-off.x, -off.y)));
+    dist = min(dist, linearDepth(cellCenterUv + vec2( off.x, -off.y)));
+    dist = min(dist, linearDepth(cellCenterUv + vec2(-off.x,  off.y)));
+    dist = min(dist, linearDepth(cellCenterUv + vec2( off.x,  off.y)));
+
+    // Все точки на дальней плоскости — пустая ячейка: ровное небо без символа.
+    if (dist >= 1.0e8) {
+        FragColor = vec4(uBackgroundEnabled == 1 ? uSkyColor : vec3(0.0), 1.0);
         return;
+    }
+
+    // --- Затухание по расстоянию ---
+    // Считаем до подложки: далёкий объект гаснет целиком, поэтому его подложка
+    // тоже уходит к небу и на горизонте не появляется тёмная полоса.
+    float fade = 1.0;
+    if (uFadeEnabled == 1 && uFadeIntensity > 0.0) {
+        float t = clamp((dist - uFadeStart) / max(uFadeEnd - uFadeStart, 1.0e-4), 0.0, 1.0);
+        fade = mix(1.0, 1.0 - t, uFadeIntensity);
+    }
+
+    // --- Подложка под символом ---
+    // Цвет берём с размытого мип-уровня сцены: внутри ячейки и на соседних
+    // ячейках он меняется плавно, без «квадратов».
+    vec2 screenUv = gl_FragCoord.xy / uWindowRes;
+    float bgLod = max(log2(cellPx.x) + 0.5, 2.0);
+    vec3 softColor = textureLod(uScene, screenUv, bgLod).rgb;
+
+    vec3 background = vec3(0.0);
+    if (uBackgroundEnabled == 1) {
+        // Затемнённый цвет объекта: символ поверх него остаётся читаемым.
+        vec3 objectBackground = applyPalette(softColor, uPaletteIndex) * uBackgroundDark;
+        // Совсем тёмная подложка выглядела бы дырой в небе, поэтому держим её
+        // не темнее трети неба — фон всегда различим.
+        objectBackground = max(objectBackground, uSkyColor * 0.3);
+        // Далёкие объекты гаснут: подложка уходит к небу вместе с символом.
+        background = mix(uSkyColor, objectBackground, fade);
     }
 
     // Гамма-коррекция: слегка осветляет тени, но оставляет заметную разницу
@@ -97,23 +124,5 @@ void main()
     // усиление маски «утолщает» сглаженные края символа.
     float mask = clamp(glyph * uGlyphGain, 0.0, 1.0);
 
-    // Затухание по расстоянию до камеры: далёкие объекты бледнеют и пропадают.
-    // Работает только в ASCII-режиме и только при включённом эффекте.
-    float fade = 1.0;
-    if (uFadeEnabled == 1 && uFadeIntensity > 0.0) {
-        // Минимум по пяти точкам: на краю силуэта центр ячейки может попасть
-        // в фон, тогда как часть клетки ещё занята объектом.
-        float dist = linearDepth(cellCenterUv);
-        dist = min(dist, linearDepth(cellCenterUv + vec2(-off.x, -off.y)));
-        dist = min(dist, linearDepth(cellCenterUv + vec2( off.x, -off.y)));
-        dist = min(dist, linearDepth(cellCenterUv + vec2(-off.x,  off.y)));
-        dist = min(dist, linearDepth(cellCenterUv + vec2( off.x,  off.y)));
-
-        if (dist < 1.0e8) {
-            float t = clamp((dist - uFadeStart) / max(uFadeEnd - uFadeStart, 1.0e-4), 0.0, 1.0);
-            fade = mix(1.0, 1.0 - t, uFadeIntensity);
-        }
-    }
-
-    FragColor = vec4(color * mask * uExposure * fade, 1.0);
+    FragColor = vec4(background + color * mask * uExposure * fade, 1.0);
 }
