@@ -52,7 +52,6 @@ public final class PlayerController {
         if (gravityEnabled) {
             velocityY = 0.0f;
         }
-        System.out.println("Gravity: " + (gravityEnabled ? "on" : "off"));
     }
 
     /**

@@ -1,5 +1,6 @@
 package monospace.app;
 
+import monospace.gfx.BlockMaterials;
 import monospace.gfx.Material;
 import monospace.gfx.Mesh;
 import monospace.gfx.MeshData;
@@ -12,10 +13,10 @@ import monospace.world.chunk.ChunkMesher;
 import monospace.world.chunk.ChunkPos;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.LinkedHashMap;
 
 /**
  * Связывает чанки со сценой: на каждый загруженный чанк создаёт объекты сцены,
@@ -32,7 +33,7 @@ public final class WorldChunks {
     // Объекты сцены по чанкам: при выгрузке нужно знать, что именно удалять.
     private final Map<ChunkPos, List<GameObject>> objectsByChunk = new HashMap<>();
     // Материал на тип блока общий для всех чанков.
-    private final Map<BlockType, Material> materials = new EnumMap<>(BlockType.class);
+    private final Map<BlockType, Material> materials = new LinkedHashMap<>();
 
     private int lastReportedCount = -1;
 
@@ -42,7 +43,7 @@ public final class WorldChunks {
 
         for (BlockType type : BlockType.values()) {
             if (type.solid()) {
-                materials.put(type, new Material().setColor(type.red(), type.green(), type.blue()));
+                materials.put(type, BlockMaterials.create(type));
             }
         }
     }
@@ -87,9 +88,12 @@ public final class WorldChunks {
 
         for (Map.Entry<BlockType, MeshData> entry : meshes.entrySet()) {
             BlockType type = entry.getKey();
-            GameObject object = new GameObject("chunk_" + chunk.pos() + "_" + type.name().toLowerCase());
+            GameObject object = new GameObject("chunk_" + chunk.pos() + "_" + type.name());
             object.setMesh(new Mesh(entry.getValue()));
             object.setMaterial(materials.get(type));
+            // Материал блока может светиться, но сам чанк источником света не является:
+            // иначе один светящийся блок превратил бы в лампу весь чанк.
+            object.setEmitsLight(false);
             scene.add(object);
             objects.add(object);
         }

@@ -24,6 +24,9 @@ public class GameObject {
     private final List<GameObject> children = new ArrayList<>();
 
     private boolean visible = true;
+    // Может ли объект быть источником света. Для чанков мира выключено:
+    // светящийся материал блока не должен превращать в лампу весь чанк.
+    private boolean emitsLight = true;
 
     public GameObject(String name) {
         this.name = name;
@@ -62,6 +65,15 @@ public class GameObject {
 
     public boolean visible() {
         return visible;
+    }
+
+    public boolean emitsLight() {
+        return emitsLight;
+    }
+
+    public GameObject setEmitsLight(boolean emitsLight) {
+        this.emitsLight = emitsLight;
+        return this;
     }
 
     public GameObject setVisible(boolean visible) {

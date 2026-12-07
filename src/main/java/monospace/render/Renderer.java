@@ -197,6 +197,9 @@ public class Renderer {
 
         for (GameObject object : renderList) {
             if (index >= config.maxLights) break;
+            // Светят только те объекты, которым это разрешено: чанки мира
+            // исключены, иначе светящийся блок осветил бы всё как одна лампа.
+            if (!object.emitsLight()) continue;
             Material material = object.material();
             if (material.emissiveIntensity() <= 0.0f) continue;
             object.worldMatrix().getTranslation(lightPosition);

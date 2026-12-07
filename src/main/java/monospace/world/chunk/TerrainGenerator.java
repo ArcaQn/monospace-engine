@@ -23,6 +23,8 @@ public final class TerrainGenerator implements BlockAccess {
     private final float frequency;
     private final float surfaceOffsetY;
     private final List<WorldStructure> structures;
+    // Ниже этой высоты поверхность покрыта песком, выше — травой.
+    private final int sandLevel;
 
     public TerrainGenerator(long seed, float amplitude, float frequency,
                             float surfaceOffsetY, List<WorldStructure> structures) {
@@ -31,6 +33,7 @@ public final class TerrainGenerator implements BlockAccess {
         this.frequency = frequency;
         this.surfaceOffsetY = surfaceOffsetY;
         this.structures = structures;
+        this.sandLevel = Math.round(surfaceOffsetY - amplitude * 0.35f);
     }
 
     // Мировая высота поверхности в точке (x, z). Одинакова для всех чанков.
@@ -57,7 +60,7 @@ public final class TerrainGenerator implements BlockAccess {
                 int to = Math.min(surface, maxY);
                 for (int worldY = from; worldY <= to; worldY++) {
                     int localY = worldY - minY;
-                    chunk.set(localX, localY, localZ, blockTypeAt(surface, worldY));
+                    chunk.set(localX, localY, localZ, blockAtColumn(worldX, worldY, worldZ, surface));
                 }
             }
         }
@@ -74,19 +77,40 @@ public final class TerrainGenerator implements BlockAccess {
         if (worldY > surface) {
             return BlockType.AIR;
         }
-        return blockTypeAt(surface, worldY);
+        return blockAtColumn(worldX, worldY, worldZ, surface);
     }
 
-    // Тип блока по глубине: трава на поверхности, ниже грунт, глубже камень.
-    private static BlockType blockTypeAt(int surface, int worldY) {
-        int depth = surface - worldY;
+    /**
+     * Тип блока по глубине. Набор правил демонстрационный: он показывает, что
+     * разные типы блоков можно смешивать в одном мире, а сами правила собраны
+     * в одном месте и не влияют на чанки и рендеринг.
+     */
+    private BlockType blockAtColumn(int x, int y, int z, int surface) {
+        int depth = surface - y;
         if (depth == 0) {
-            return BlockType.GRASS;
+            // Низины покрыты песком, остальное — травой.
+            return surface < sandLevel ? BlockType.SAND : BlockType.GRASS;
         }
         if (depth <= 2) {
             return BlockType.DIRT;
         }
+
+        // Руды: редкие вкрапления, зависящие только от координат,
+        // поэтому одинаковые при каждом запуске.
+        int hash = coordinateHash(x, y, z);
+        if (depth > 10 && hash % 211 == 0) {
+            return BlockType.CRYSTAL;
+        }
+        if (depth > 5 && hash % 53 == 0) {
+            return BlockType.METAL;
+        }
         return BlockType.STONE;
+    }
+
+    // Перемешивание координат: даёт псевдослучайное, но воспроизводимое число.
+    private static int coordinateHash(int x, int y, int z) {
+        int hash = x * 73856093 ^ y * 19349663 ^ z * 83492791;
+        return hash & 0x7fffffff;
     }
 
     // Две октавы шума: крупные холмы и мелкие неровности поверх них.

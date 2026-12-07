@@ -2,6 +2,7 @@ package monospace.app;
 
 import monospace.camera.Camera;
 import monospace.config.EngineConfig;
+import monospace.gfx.BlockMaterials;
 import monospace.gfx.Material;
 import monospace.gfx.Mesh;
 import monospace.gfx.MeshData;
@@ -13,10 +14,10 @@ import monospace.world.chunk.BlockRaycaster;
 import monospace.world.chunk.ChunkManager;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.LinkedHashMap;
 
 /**
  * Взаимодействие с блоками: установка по правой кнопке, разрушение по левой.
@@ -41,7 +42,7 @@ public final class BlockInteraction {
     private final PlayerController player;
 
     // Материал на тип блока общий: цвет берётся из BlockType.
-    private final Map<BlockType, Material> materials = new EnumMap<>(BlockType.class);
+    private final Map<BlockType, Material> materials = new LinkedHashMap<>();
     private final List<Effect> effects = new ArrayList<>();
 
     private BlockHit target;
@@ -59,7 +60,7 @@ public final class BlockInteraction {
 
         for (BlockType type : BlockType.values()) {
             if (type.solid()) {
-                materials.put(type, new Material().setColor(type.red(), type.green(), type.blue()));
+                materials.put(type, BlockMaterials.create(type));
             }
         }
     }
@@ -147,6 +148,8 @@ public final class BlockInteraction {
         object.transform().setScale(placing ? PLACE_START_SCALE : 1.0f,
                 placing ? PLACE_START_SCALE : 1.0f,
                 placing ? PLACE_START_SCALE : 1.0f);
+        // Призрак не должен становиться источником света.
+        object.setEmitsLight(false);
         scene.add(object);
 
         effects.add(new Effect(object, config.interactionAnimationSeconds, placing));
