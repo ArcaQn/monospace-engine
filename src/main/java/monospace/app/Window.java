@@ -102,8 +102,9 @@ public class Window {
         GL.createCapabilities();
         glfwSwapInterval(config.vsync ? 1 : 0);
         glEnable(GL_DEPTH_TEST);
-        // Чёрный фон: в ASCII-режиме любая яркость фона стала бы символами в пустоте.
-        glClearColor(config.clearR, config.clearG, config.clearB, 1.0f);
+        // Фон кадра — цвет неба. Альфа нулевая: в ASCII-проходе по ней видно,
+        // где именно прошла геометрия, и край неба получается мягким.
+        glClearColor(config.clearR, config.clearG, config.clearB, 0.0f);
 
         camera = new Camera(config.cameraFirstPerson);
 

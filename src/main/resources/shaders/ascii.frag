@@ -93,21 +93,21 @@ void main()
     }
 
     // --- Подложка под символом ---
-    // Цвет берём с размытого мип-уровня сцены: внутри ячейки и на соседних
-    // ячейках он меняется плавно, без «квадратов».
+    // Считаем по фрагменту, а не по центру ячейки: иначе переход к небу шёл бы
+    // ступеньками размером в символ. «Сколько здесь объекта» берём из альфы:
+    // сцена очищена прозрачным фоном, объекты пишут альфу 1, поэтому после
+    // размытия получается мягкая маска силуэта — короткий плавный край.
     vec2 screenUv = gl_FragCoord.xy / uWindowRes;
-    float bgLod = max(log2(cellPx.x) + 0.5, 2.0);
-    vec3 softColor = textureLod(uScene, screenUv, bgLod).rgb;
+    float bgLod = max(log2(cellPx.x), 1.0);
+    vec4 soft = textureLod(uScene, screenUv, bgLod);
+    float coverage = soft.a;
 
     vec3 background = vec3(0.0);
     if (uBackgroundEnabled == 1) {
         // Затемнённый цвет объекта: символ поверх него остаётся читаемым.
-        // Никаких подмешиваний цвета неба — иначе тени и тёмные бока блоков
-        // начинают отдавать синим.
-        vec3 objectBackground = applyPalette(softColor, uPaletteIndex) * uBackgroundDark;
-        // Далёкие объекты гаснут: подложка плавно уходит к небу вместе с символом,
-        // поэтому горизонт получается мягким.
-        background = mix(uSkyColor, objectBackground, fade);
+        // Цвет неба не подмешивается в сам объект — иначе тени отдают синим.
+        vec3 objectBackground = applyPalette(soft.rgb, uPaletteIndex) * uBackgroundDark;
+        background = mix(uSkyColor, objectBackground, coverage);
     }
 
     // Гамма-коррекция: слегка осветляет тени, но оставляет заметную разницу
