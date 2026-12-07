@@ -172,5 +172,12 @@ void main()
     vec3 composed = background + color * mask * uExposure * fade;
     vec3 world = worldFromDepth(screenUv);
     float fogDistance = linearDepth(screenUv);
+    if (fogDistance >= 1.0e8) {
+        // Фрагмент ячейки попал в небо рядом с силуэтом. Если считать туман по
+        // его глубине, получается белая обводка вокруг объекта — берём данные
+        // ячейки, то есть сам объект.
+        fogDistance = dist;
+        world = worldFromDepth(cellCenterUv);
+    }
     FragColor = vec4(mix(composed, uFogColor, fogAmount(world, fogDistance)), 1.0);
 }
