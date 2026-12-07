@@ -15,6 +15,7 @@ import org.lwjgl.system.MemoryStack;
 import java.io.IOException;
 import java.nio.DoubleBuffer;
 import java.nio.IntBuffer;
+import java.util.List;
 import java.util.Locale;
 
 import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
@@ -58,6 +59,8 @@ public class Window {
 
     private int frameCount;
     private int lastFps;
+    // Панель по F5 обновляется не каждый кадр: перерисовка текста дороже, чем кадр.
+    private float debugRefreshTimer;
 
     public Window() {
         this.config = EngineConfig.load();
@@ -138,6 +141,10 @@ public class Window {
         blockInteraction = new BlockInteraction(worldChunks.manager(), scene, config, player);
 
         renderer = new Renderer(config, framebufferWidth, framebufferHeight);
+        if (config.debugOverlay) {
+            renderer.toggleDebug();
+            renderer.setDebugLines(debugLines());
+        }
 
         // В режиме полёта курсор нужно захватить сразу, иначе мышь не оборачивает вид.
         applyCursorMode();
@@ -205,8 +212,15 @@ public class Window {
             case GLFW_KEY_F4 -> renderer.nextPalette();
             // F6 — гравитация вкл/выкл.
             case GLFW_KEY_F6 -> player.toggleGravity();
-            // F5 — отладочная сводка в консоль.
-            case GLFW_KEY_F5 -> printDebugInfo();
+            // F5 — отладочная панель поверх кадра.
+            case GLFW_KEY_F5 -> {
+                renderer.toggleDebug();
+                if (renderer.debugVisible()) {
+                    // Показываем панель сразу, не дожидаясь планового обновления.
+                    debugRefreshTimer = 0.0f;
+                    renderer.setDebugLines(debugLines());
+                }
+            }
             default -> {
             }
         }
@@ -239,6 +253,7 @@ public class Window {
             previousTime = now;
 
             update(deltaTime);
+            updateDebugOverlay(deltaTime);
             renderer.render(scene, camera);
             saveScreenshotIfNeeded();
 
@@ -291,30 +306,39 @@ public class Window {
         glfwSetWindowTitle(window, config.title + " | FPS: " + lastFps);
     }
 
-    // F5: состояние камеры, мира и рендеринга — для проверки без отладчика.
-    private void printDebugInfo() {
-        if (renderer == null || worldChunks == null || camera == null) {
+    // F5: панель с состоянием камеры, мира и рендеринга прямо на экране.
+    private void updateDebugOverlay(float deltaTime) {
+        if (!renderer.debugVisible()) {
             return;
         }
-        System.out.println("--- Debug ---");
-        System.out.println("fps: " + lastFps);
-        System.out.println("camera: x=" + format(camera.position().x)
-                + " y=" + format(camera.position().y)
-                + " z=" + format(camera.position().z)
-                + " mode=" + camera.mode());
-        System.out.println("chunks: loaded=" + worldChunks.manager().loadedCount()
-                + " radius=" + config.chunkLoadRadiusXZ + "/" + config.chunkLoadRadiusY
-                + " section=" + config.chunkSizeXZ + "x" + config.chunkSectionHeight
-                + "x" + config.chunkSizeXZ);
-        System.out.println("render: ascii=" + renderer.asciiMode()
-                + " palette=" + renderer.paletteIndex()
-                + " cell=" + renderer.cellSize()
-                + " fade=" + renderer.fadeEnabled());
-        System.out.println("fog: enabled=" + config.fogEnabled
-                + " start=" + format(config.fogStart)
-                + " end=" + format(config.fogEnd)
-                + " vertical=" + format(config.fogVertical));
-        System.out.println("player: gravity=" + player.gravityEnabled());
+        debugRefreshTimer += deltaTime;
+        if (debugRefreshTimer < 0.25f) {
+            return;
+        }
+        debugRefreshTimer = 0.0f;
+        renderer.setDebugLines(debugLines());
+    }
+
+    private List<String> debugLines() {
+        return List.of(
+                "Monospace debug (F5)",
+                "fps: " + lastFps,
+                "camera: x=" + format(camera.position().x)
+                        + " y=" + format(camera.position().y)
+                        + " z=" + format(camera.position().z),
+                "mode: " + camera.mode(),
+                "chunks: loaded=" + worldChunks.manager().loadedCount()
+                        + " radius=" + config.chunkLoadRadiusXZ + "/" + config.chunkLoadRadiusY,
+                "section: " + config.chunkSizeXZ + "x" + config.chunkSectionHeight
+                        + "x" + config.chunkSizeXZ,
+                "render: ascii=" + renderer.asciiMode()
+                        + " palette=" + renderer.paletteIndex()
+                        + " cell=" + renderer.cellSize()
+                        + " fade=" + renderer.fadeEnabled(),
+                "fog: start=" + format(config.fogStart)
+                        + " end=" + format(config.fogEnd)
+                        + " vertical=" + format(config.fogVertical),
+                "gravity: " + player.gravityEnabled());
     }
 
     private static String format(float value) {
@@ -324,8 +348,6 @@ public class Window {
     // Отладочный скриншот на 3-м кадре.
     private void saveScreenshotIfNeeded() {
         if (config.screenshotPath != null && frameCount == 2) {
-            // К скриншоту печатаем ту же сводку, что и по F5: удобно сверять кадр и цифры.
-            printDebugInfo();
             Screenshot.save(config.screenshotPath, framebufferWidth, framebufferHeight);
         }
     }

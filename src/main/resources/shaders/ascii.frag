@@ -107,7 +107,15 @@ void main()
 
     // Все точки на дальней плоскости — пустая ячейка: ровное небо без символа.
     if (dist >= 1.0e8) {
-        FragColor = vec4(uBackgroundEnabled == 1 ? uSkyColor : vec3(0.0), 1.0);
+        // Небо: у горизонта белеет от тумана, выше остаётся голубым.
+        // Высоту луча берём по дальней точке, восстановленной из глубины.
+        vec3 sky = uBackgroundEnabled == 1 ? uSkyColor : vec3(0.0);
+        if (uFogEnabled == 1) {
+            float elevation = worldFromDepth(cellCenterUv).y - uCameraY;
+            float skyFog = 1.0 - smoothstep(0.0, max(uNearFar.y * 0.18, 1.0), elevation);
+            sky = mix(sky, uFogColor, skyFog);
+        }
+        FragColor = vec4(sky, 1.0);
         return;
     }
 

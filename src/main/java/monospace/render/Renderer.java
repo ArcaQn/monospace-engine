@@ -54,6 +54,11 @@ public class Renderer {
     private boolean fadeEnabled;
     private int cellSize;
 
+    // Отладочная панель по F5: текст рисуется в текстуру и выводится поверх кадра.
+    private final DebugText debugText = new DebugText();
+    private Shader debugShader;
+    private boolean debugVisible;
+
     public Renderer(EngineConfig config, int width, int height) throws IOException {
         this.config = config;
         this.width = width;
@@ -65,6 +70,7 @@ public class Renderer {
         sceneShader = Shader.load("/shaders/lit.vert", "/shaders/lit.frag");
         asciiShader = Shader.load("/shaders/fullscreen.vert", "/shaders/ascii.frag");
         shadowShader = Shader.load("/shaders/shadow.vert", "/shaders/shadow.frag");
+        debugShader = Shader.load("/shaders/fullscreen.vert", "/shaders/debug.frag");
 
         framebuffer = new Framebuffer(width, height);
         glyphAtlas = new GlyphAtlas(config.fontPath, config.atlasDumpPath);
@@ -91,6 +97,19 @@ public class Renderer {
     // F3 — затухание далёких символов в ASCII-режиме.
     public void toggleFade() {
         fadeEnabled = !fadeEnabled;
+    }
+
+    // F5 — отладочная панель поверх кадра.
+    public boolean debugVisible() {
+        return debugVisible;
+    }
+
+    public void toggleDebug() {
+        debugVisible = !debugVisible;
+    }
+
+    public void setDebugLines(List<String> lines) {
+        debugText.update(lines);
     }
 
     public int paletteIndex() {
@@ -137,6 +156,34 @@ public class Renderer {
         } else {
             renderPolygon(scene, camera);
         }
+
+        if (debugVisible && debugText.texture() != null) {
+            drawDebugOverlay();
+        }
+    }
+
+    // Панель рисуется поверх готового кадра: полноэкранный треугольник, из
+    // которого берётся только прямоугольник панели (остальное отбрасывается).
+    private void drawDebugOverlay() {
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+
+        debugShader.bind();
+        debugText.texture().bind(0);
+        debugShader.setInt("uText", 0);
+        debugShader.setVector2f("uOffset", 0.01f,
+                1.0f - debugText.height() / (float) height - 0.01f);
+        debugShader.setVector2f("uScale",
+                debugText.width() / (float) width,
+                debugText.height() / (float) height);
+
+        GL30.glBindVertexArray(fullscreenVao);
+        GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
+        GL30.glBindVertexArray(0);
+
+        debugShader.unbind();
+        GL11.glDisable(GL11.GL_BLEND);
     }
 
     private void collectVisibleObjects(Scene scene) {
@@ -304,6 +351,10 @@ public class Renderer {
         sceneShader.cleanup();
         asciiShader.cleanup();
         shadowShader.cleanup();
+        debugShader.cleanup();
+        if (debugText.texture() != null) {
+            debugText.texture().destroy();
+        }
         shadowMap.cleanup();
         GL30.glDeleteVertexArrays(fullscreenVao);
     }

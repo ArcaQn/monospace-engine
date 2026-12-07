@@ -107,6 +107,8 @@ public final class EngineConfig {
     public final int smokeFrames;
     public final String screenshotPath;
     public final String atlasDumpPath;
+    // Показывать отладочную панель сразу при запуске (иначе — по F5).
+    public final boolean debugOverlay;
     public final String modelsDirectory;
     public final String fontPath;
 
@@ -214,6 +216,7 @@ public final class EngineConfig {
         smokeFrames = reader.intValue("debug.smokeFrames", 120, 1, 100000);
         screenshotPath = reader.optionalString("debug.screenshot");
         atlasDumpPath = reader.optionalString("debug.atlasDump");
+        debugOverlay = reader.boolValue("debug.overlay", false);
         modelsDirectory = reader.string("debug.modelsDir", "models");
         fontPath = reader.optionalString("debug.font");
     }
