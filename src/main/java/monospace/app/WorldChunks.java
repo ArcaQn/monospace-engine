@@ -66,11 +66,12 @@ public final class WorldChunks {
 
         List<Chunk> loaded = manager.takeLoaded();
         for (Chunk chunk : loaded) {
-            addChunkObjects(chunk);
+            addChunkObjects(chunk, true);
         }
 
         List<Chunk> unloaded = manager.takeUnloaded();
         for (Chunk chunk : unloaded) {
+            fadeAges.remove(chunk.pos());
             removeChunkObjects(chunk);
         }
 
@@ -78,8 +79,10 @@ public final class WorldChunks {
         for (ChunkPos pos : manager.takeDirty()) {
             Chunk chunk = manager.chunkAt(pos);
             if (chunk != null) {
+                // Пересборка не должна запускать проявление заново: иначе чанк
+                // мигает при каждой установке или разрушении блока.
                 removeChunkObjects(chunk);
-                addChunkObjects(chunk);
+                addChunkObjects(chunk, false);
             }
         }
 
@@ -119,9 +122,10 @@ public final class WorldChunks {
         }
     }
 
-    private void addChunkObjects(Chunk chunk) {
+    private void addChunkObjects(Chunk chunk, boolean isNew) {
         Map<BlockType, MeshData> meshes = ChunkMesher.build(chunk, manager);
         List<GameObject> objects = new ArrayList<>();
+        float tint = ChunkFade.rebuildTint(isNew, fadeAges.get(chunk.pos()), fadeDuration, fadeFrom);
 
         for (Map.Entry<BlockType, MeshData> entry : meshes.entrySet()) {
             BlockType type = entry.getKey();
@@ -131,23 +135,18 @@ public final class WorldChunks {
             // Материал блока может светиться, но сам чанк источником света не является:
             // иначе один светящийся блок превратил бы в лампу весь чанк.
             object.setEmitsLight(false);
+            object.setTint(tint);
             scene.add(object);
             objects.add(object);
         }
 
         objectsByChunk.put(chunk.pos(), objects);
-        // Новый чанк появляется затемнённым и проявляется за fadeDuration.
-        // При выключенном эффекте яркость не трогаем вообще.
-        if (fadeDuration > 0.0f) {
+        if (isNew && fadeDuration > 0.0f) {
             fadeAges.put(chunk.pos(), 0.0f);
-            for (GameObject object : objects) {
-                object.setTint(fadeFrom);
-            }
         }
     }
 
     private void removeChunkObjects(Chunk chunk) {
-        fadeAges.remove(chunk.pos());
         List<GameObject> objects = objectsByChunk.remove(chunk.pos());
         if (objects == null) {
             return;

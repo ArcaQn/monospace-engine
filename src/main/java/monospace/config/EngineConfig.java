@@ -124,9 +124,23 @@ public final class EngineConfig {
         glyphBackground = reader.floatValue("ascii.background", 0f, 0f, 1f);
         asciiExposure = reader.floatValue("ascii.exposure", 1.0f, 0f, 8f);
 
+        // Чанки читаются раньше затухания: от радиуса подгрузки зависит,
+        // где заканчивается видимый мир и где начинать гасить символы.
+        chunkSizeXZ = reader.intValue("chunk.sizeXZ", 16, 4, 64);
+        chunkSectionHeight = reader.intValue("chunk.sectionHeight", 256, 16, 1024);
+        chunkLoadRadiusXZ = reader.intValue("chunk.loadRadiusXZ", 1, 0, 8);
+        chunkLoadRadiusY = reader.intValue("chunk.loadRadiusY", 1, 0, 4);
+        chunkFadeIn = reader.floatValue("chunk.fadeIn", 0.5f, 0.0f, 5.0f);
+        chunkFadeFrom = reader.floatValue("chunk.fadeFrom", 0.2f, 0.0f, 1.0f);
+
+        // Край загруженного мира: столько блоков видно в каждую сторону.
+        float worldEdge = Math.max(chunkLoadRadiusXZ, 1) * chunkSizeXZ;
+
         fadeEnabled = reader.boolValue("ascii.fadeEnabled", true);
-        fadeStart = reader.floatValue("ascii.fadeStart", 3.5f, 0f, 10000f);
-        float configuredEnd = reader.floatValue("ascii.fadeEnd", 14.0f, 0f, 10000f);
+        // По умолчанию гашение начинается у последней четверти видимого мира
+        // и заканчивается на его краю.
+        fadeStart = reader.floatValue("ascii.fadeStart", worldEdge * 0.75f, 0f, 10000f);
+        float configuredEnd = reader.floatValue("ascii.fadeEnd", worldEdge, 0f, 10000f);
         if (configuredEnd <= fadeStart) {
             // Конец должен быть дальше начала, иначе деление на ноль в шейдере.
             fadeEnd = fadeStart + 0.001f;
@@ -167,14 +181,6 @@ public final class EngineConfig {
         worldAmplitude = reader.floatValue("world.amplitude", 4.0f, 0.0f, 64.0f);
         worldFrequency = reader.floatValue("world.frequency", 0.06f, 0.001f, 1.0f);
         worldSurfaceOffsetY = reader.floatValue("world.surfaceOffsetY", -8.0f, -128.0f, 128.0f);
-
-        // Чанки: горизонтальный размер и высота секции.
-        chunkSizeXZ = reader.intValue("chunk.sizeXZ", 16, 4, 64);
-        chunkSectionHeight = reader.intValue("chunk.sectionHeight", 256, 16, 1024);
-        chunkLoadRadiusXZ = reader.intValue("chunk.loadRadiusXZ", 1, 0, 8);
-        chunkLoadRadiusY = reader.intValue("chunk.loadRadiusY", 1, 0, 4);
-        chunkFadeIn = reader.floatValue("chunk.fadeIn", 0.5f, 0.0f, 5.0f);
-        chunkFadeFrom = reader.floatValue("chunk.fadeFrom", 0.2f, 0.0f, 1.0f);
 
         interactionReach = reader.floatValue("interaction.reach", 6.0f, 1.0f, 64.0f);
         interactionBreakDelay = reader.floatValue("interaction.breakDelay", 0.35f, 0.05f, 5.0f);

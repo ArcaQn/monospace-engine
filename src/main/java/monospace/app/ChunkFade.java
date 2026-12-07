@@ -25,4 +25,23 @@ final class ChunkFade {
         float progress = Math.min(Math.max(age, 0.0f) / duration, 1.0f);
         return from + (1.0f - from) * progress;
     }
+
+    /**
+     * Яркость чанка при пересборке геометрии (например, после установки блока).
+     *
+     * Пересборка — не загрузка: уже проявившийся чанк должен остаться полностью
+     * ярким, а не начинать проявление заново, иначе он мигает на каждом блоке.
+     *
+     * @param isNew новый чанк (загружен только что)
+     * @param age   возраст проявления или null, если чанк уже проявился
+     */
+    static float rebuildTint(boolean isNew, Float age, float duration, float from) {
+        if (duration <= 0.0f) {
+            return 1.0f;
+        }
+        if (isNew) {
+            return from;
+        }
+        return age == null ? 1.0f : tint(age, duration, from);
+    }
 }
