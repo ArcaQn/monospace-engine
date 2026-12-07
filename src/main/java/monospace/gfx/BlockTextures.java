@@ -3,6 +3,8 @@ package monospace.gfx;
 import monospace.world.block.BlockType;
 
 import java.io.IOException;
+
+import org.lwjgl.opengl.GL11;
 import java.io.InputStream;
 import java.util.HashSet;
 import java.util.Set;
@@ -46,7 +48,7 @@ public final class BlockTextures {
         }
 
         try {
-            return Texture.fromMemory(bytes);
+            return pixelCrisp(Texture.fromMemory(bytes));
         } catch (RuntimeException e) {
             System.out.println("Failed to load " + path + ": " + e.getMessage()
                     + ", using placeholder");
@@ -55,7 +57,7 @@ public final class BlockTextures {
     }
 
     public static Texture placeholder() {
-        return Texture.fromMemory(placeholderBytes());
+        return pixelCrisp(Texture.fromMemory(placeholderBytes()));
     }
 
     /**
@@ -76,6 +78,13 @@ public final class BlockTextures {
             }
         }
         return placeholderBytes;
+    }
+
+    // Блоки рисуются пиксель-артом: NEAREST не размывает тексели.
+    // Мипмапы оставляем, чтобы далёкие блоки не мерцали мелкой рябью.
+    private static Texture pixelCrisp(Texture texture) {
+        texture.setFilters(GL11.GL_NEAREST_MIPMAP_LINEAR, GL11.GL_NEAREST);
+        return texture;
     }
 
     private static byte[] readResource(String path) {
