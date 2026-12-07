@@ -86,6 +86,9 @@ void main()
     float fade = 1.0;
     if (uFadeEnabled == 1 && uFadeIntensity > 0.0) {
         float t = clamp((dist - uFadeStart) / max(uFadeEnd - uFadeStart, 1.0e-4), 0.0, 1.0);
+        // S-кривая вместо линейной: у начала гашение нарастает мягко,
+        // поэтому горизонт не выглядит полосой с резким краем.
+        t = t * t * (3.0 - 2.0 * t);
         fade = mix(1.0, 1.0 - t, uFadeIntensity);
     }
 
@@ -99,11 +102,11 @@ void main()
     vec3 background = vec3(0.0);
     if (uBackgroundEnabled == 1) {
         // Затемнённый цвет объекта: символ поверх него остаётся читаемым.
+        // Никаких подмешиваний цвета неба — иначе тени и тёмные бока блоков
+        // начинают отдавать синим.
         vec3 objectBackground = applyPalette(softColor, uPaletteIndex) * uBackgroundDark;
-        // Совсем тёмная подложка выглядела бы дырой в небе, поэтому держим её
-        // не темнее трети неба — фон всегда различим.
-        objectBackground = max(objectBackground, uSkyColor * 0.3);
-        // Далёкие объекты гаснут: подложка уходит к небу вместе с символом.
+        // Далёкие объекты гаснут: подложка плавно уходит к небу вместе с символом,
+        // поэтому горизонт получается мягким.
         background = mix(uSkyColor, objectBackground, fade);
     }
 

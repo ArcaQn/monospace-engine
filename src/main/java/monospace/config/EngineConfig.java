@@ -124,7 +124,7 @@ public final class EngineConfig {
         glyphGain = reader.floatValue("ascii.glyphGain", 1.1f, 0f, 8f);
         asciiBackground = reader.boolValue("ascii.background", true);
         // Насколько подложка темнее цвета объекта: 0 — чёрная, 1 — как сам объект.
-        backgroundDarkness = reader.floatValue("ascii.backgroundDarkness", 0.35f, 0f, 1f);
+        backgroundDarkness = reader.floatValue("ascii.backgroundDarkness", 0.3f, 0f, 1f);
         asciiExposure = reader.floatValue("ascii.exposure", 1.0f, 0f, 8f);
 
         // Чанки читаются раньше затухания: от радиуса подгрузки зависит,
@@ -140,9 +140,9 @@ public final class EngineConfig {
         float worldEdge = Math.max(chunkLoadRadiusXZ, 1) * chunkSizeXZ;
 
         fadeEnabled = reader.boolValue("ascii.fadeEnabled", true);
-        // По умолчанию гашение начинается у последней четверти видимого мира
-        // и заканчивается на его краю.
-        fadeStart = reader.floatValue("ascii.fadeStart", worldEdge * 0.75f, 0f, 10000f);
+        // По умолчанию гашение начинается с трети видимого мира и плавно
+        // доходит до его края: так горизонт не обрывается резкой полосой.
+        fadeStart = reader.floatValue("ascii.fadeStart", worldEdge * 0.35f, 0f, 10000f);
         float configuredEnd = reader.floatValue("ascii.fadeEnd", worldEdge, 0f, 10000f);
         if (configuredEnd <= fadeStart) {
             // Конец должен быть дальше начала, иначе деление на ноль в шейдере.
