@@ -27,6 +27,9 @@ public class GameObject {
     // Может ли объект быть источником света. Для чанков мира выключено:
     // светящийся материал блока не должен превращать в лампу весь чанк.
     private boolean emitsLight = true;
+    // Яркость объекта: 1 — обычная, 0 — полностью тёмный. Нужна для плавного
+    // появления чанков; меняется без пересборки материала.
+    private float tint = 1.0f;
 
     public GameObject(String name) {
         this.name = name;
@@ -73,6 +76,15 @@ public class GameObject {
 
     public GameObject setEmitsLight(boolean emitsLight) {
         this.emitsLight = emitsLight;
+        return this;
+    }
+
+    public float tint() {
+        return tint;
+    }
+
+    public GameObject setTint(float tint) {
+        this.tint = Math.max(0.0f, Math.min(1.0f, tint));
         return this;
     }
 

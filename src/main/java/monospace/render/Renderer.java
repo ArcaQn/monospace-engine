@@ -179,6 +179,8 @@ public class Renderer {
 
         for (GameObject object : renderList) {
             sceneShader.setMatrix4("uModel", object.worldMatrix());
+            // Затемнение задаётся объектом: так чанк можно проявлять, не трогая материал.
+            sceneShader.setFloat("uTint", object.tint());
             object.material().apply(sceneShader);
             object.mesh().draw();
         }

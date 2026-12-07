@@ -32,6 +32,10 @@ uniform sampler2D uShadowMap;
 
 uniform int uPaletteIndex;
 
+// Затемнение объекта: 1 — обычная яркость, 0 — полностью тёмный.
+// Используется для плавного появления чанков при загрузке.
+uniform float uTint;
+
 #include "palette.glsl"
 
 // Мягкая тень: PCF 3x3 — 9 выборок из карты глубины, дают сглаженный край.
@@ -106,5 +110,5 @@ void main()
     // Излучение объекта добавляется независимо от освещения.
     result += uEmissive * uEmissiveIntensity;
 
-    FragColor = vec4(applyPalette(result, uPaletteIndex), 1.0);
+    FragColor = vec4(applyPalette(result, uPaletteIndex) * uTint, 1.0);
 }

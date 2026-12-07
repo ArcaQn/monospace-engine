@@ -164,15 +164,41 @@ class PlayerControllerTest {
             player.update(camera, STEP, 0, 0, 0, 0);
         }
 
-        // Оказываемся в воздухе, как будто только что отошли от блока.
+        // Оказываемся в воздухе и ждём дольше coyote time (0.1 с).
         camera.setPosition(camera.position().x, camera.position().y + 5.0f, camera.position().z);
+        for (int i = 0; i < 10; i++) {
+            player.update(camera, STEP, 0, 0, 0, 0);
+        }
         float beforeJump = camera.position().y;
 
-        // Попытка прыжка не должна подбросить: мы не на земле.
+        // Попытка прыжка не должна подбросить: окно уже истекло.
         player.update(camera, STEP, 0, 0, 0, 1.0f);
         player.update(camera, STEP, 0, 0, 0, 0);
 
         assertTrue(camera.position().y < beforeJump, "jump in midair must not lift the player");
+    }
+
+    @Test
+    void jumpWorksRightAfterLeavingGround() {
+        ChunkManager world = world();
+        PlayerController player = new PlayerController(world);
+        Camera camera = new Camera(true);
+
+        float groundTop = groundTop(world);
+        camera.setPosition(0.5f, groundTop + 5.0f, 0.5f);
+        for (int i = 0; i < 120; i++) {
+            player.update(camera, STEP, 0, 0, 0, 0);
+        }
+
+        // Убираем опору и прыгаем сразу: это ещё внутри окна coyote time.
+        int blockY = (int) Math.floor(groundTop) - 1;
+        assertTrue(world.setBlock(0, blockY, 0, BlockType.AIR));
+
+        float beforeJump = camera.position().y;
+        player.update(camera, STEP, 0, 0, 0, 1.0f);
+
+        assertTrue(camera.position().y > beforeJump,
+                "coyote time must allow a jump right after leaving the ground");
     }
 
     @Test

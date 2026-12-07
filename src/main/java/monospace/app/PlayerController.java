@@ -28,6 +28,8 @@ public final class PlayerController {
     private static final float MAX_FALL_SPEED = 50.0f;
     // Начальная скорость прыжка: высота = v^2 / (2g) ≈ 1.3 блока при g = 24.
     private static final float JUMP_SPEED = 8.0f;
+    // Окно после схода с края, в котором прыжок ещё разрешён (coyote time).
+    private static final float COYOTE_TIME = 0.1f;
     // Дробление шага при перемещении: за один подшаг игрок не должен перескочить блок.
     private static final float MAX_SUBSTEP = 0.4f;
 
@@ -36,6 +38,8 @@ public final class PlayerController {
     private boolean gravityEnabled = true;
     private float velocityY;
     private boolean previousJumpHeld;
+    // Сколько времени прошло с тех пор, как под ногами пропала опора.
+    private float timeSinceGrounded;
 
     public PlayerController(ChunkManager world) {
         this.world = world;
@@ -98,16 +102,22 @@ public final class PlayerController {
         boolean jumpHeld = vertical > 0.0f;
         float deltaY;
         if (gravityEnabled) {
-            // Прыжок разрешён, только если под ногами реально есть блок.
-            // Проверяем это каждый кадр, а не по запомненному флагу: иначе после
-            // схода с края можно было прыгнуть от воздуха.
-            if (jumpHeld && !previousJumpHeld && isSupported(feetX, feetY, feetZ)) {
+            // Опора проверяется каждый кадр. Небольшое окно после схода с края
+            // (coyote time) позволяет прыгнуть, если блок только что пропал
+            // из-под ног — так прыжок не «съедается» на границе блоков.
+            boolean supported = isSupported(feetX, feetY, feetZ);
+            timeSinceGrounded = supported ? 0.0f : timeSinceGrounded + deltaTime;
+
+            if (jumpHeld && !previousJumpHeld && timeSinceGrounded <= COYOTE_TIME) {
                 velocityY = JUMP_SPEED;
+                // Сразу выводим из окна, иначе удержание клавиши дало бы второй прыжок.
+                timeSinceGrounded = COYOTE_TIME + 1.0f;
             }
             velocityY = Math.max(-MAX_FALL_SPEED, velocityY - GRAVITY * deltaTime);
             deltaY = velocityY * deltaTime;
         } else {
             velocityY = 0.0f;
+            timeSinceGrounded = COYOTE_TIME + 1.0f;
             deltaY = vertical * MOVE_SPEED * deltaTime;
         }
         previousJumpHeld = jumpHeld;

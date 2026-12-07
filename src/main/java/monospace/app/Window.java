@@ -287,7 +287,7 @@ public class Window {
                     - Math.max(pressed(GLFW_KEY_LEFT_SHIFT), pressed(GLFW_KEY_RIGHT_SHIFT));
 
             player.update(camera, deltaTime, turn, forward, strafe, vertical);
-            worldChunks.update(camera.position().x, camera.position().y, camera.position().z);
+            worldChunks.update(camera.position().x, camera.position().y, camera.position().z, deltaTime);
 
             // Блоки трогаем только в режиме от первого лица: в облёте ЛКМ
             // занята вращением камеры.

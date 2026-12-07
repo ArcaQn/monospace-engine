@@ -52,7 +52,8 @@ public final class DemoScene {
                 + "x" + config.chunkSizeXZ
                 + ", radius=" + config.chunkLoadRadiusXZ + "/" + config.chunkLoadRadiusY);
 
-        WorldChunks worldChunks = new WorldChunks(manager, scene);
+        WorldChunks worldChunks = new WorldChunks(manager, scene,
+                config.chunkFadeIn, config.chunkFadeFrom);
 
         List<LoadedModel> models = loadAllModels(findModelFiles(config));
         if (!models.isEmpty()) {

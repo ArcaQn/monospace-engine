@@ -14,6 +14,7 @@ import monospace.world.chunk.ChunkPos;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.LinkedHashMap;
@@ -29,17 +30,24 @@ public final class WorldChunks {
 
     private final ChunkManager manager;
     private final Scene scene;
+    // Длительность проявления чанка и его начальная яркость (0 — без эффекта).
+    private final float fadeDuration;
+    private final float fadeFrom;
 
     // Объекты сцены по чанкам: при выгрузке нужно знать, что именно удалять.
     private final Map<ChunkPos, List<GameObject>> objectsByChunk = new HashMap<>();
+    // Возраст проявления каждого чанка: пока чанк не «проявился», он затемнён.
+    private final Map<ChunkPos, Float> fadeAges = new HashMap<>();
     // Материал на тип блока общий для всех чанков.
     private final Map<BlockType, Material> materials = new LinkedHashMap<>();
 
     private int lastReportedCount = -1;
 
-    public WorldChunks(ChunkManager manager, Scene scene) {
+    public WorldChunks(ChunkManager manager, Scene scene, float fadeDuration, float fadeFrom) {
         this.manager = manager;
         this.scene = scene;
+        this.fadeDuration = fadeDuration;
+        this.fadeFrom = fadeFrom;
 
         for (BlockType type : BlockType.values()) {
             if (type.solid()) {
@@ -53,7 +61,7 @@ public final class WorldChunks {
     }
 
     // Вызывается каждый кадр: подгружает и выгружает чанки вокруг камеры.
-    public void update(float cameraX, float cameraY, float cameraZ) {
+    public void update(float cameraX, float cameraY, float cameraZ, float deltaTime) {
         manager.update(cameraX, cameraY, cameraZ);
 
         List<Chunk> loaded = manager.takeLoaded();
@@ -80,6 +88,35 @@ public final class WorldChunks {
             lastReportedCount = count;
             System.out.println("Chunks loaded: " + count);
         }
+
+        updateFade(deltaTime);
+    }
+
+    // Плавное проявление: яркость чанка растёт от fadeFrom до 1 за fadeDuration.
+    private void updateFade(float deltaTime) {
+        if (fadeDuration <= 0.0f || fadeAges.isEmpty()) {
+            return;
+        }
+
+        Iterator<Map.Entry<ChunkPos, Float>> iterator = fadeAges.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<ChunkPos, Float> entry = iterator.next();
+            float age = entry.getValue() + deltaTime;
+            float tint = ChunkFade.tint(age, fadeDuration, fadeFrom);
+
+            List<GameObject> objects = objectsByChunk.get(entry.getKey());
+            if (objects != null) {
+                for (GameObject object : objects) {
+                    object.setTint(tint);
+                }
+            }
+
+            if (tint >= 1.0f) {
+                iterator.remove();
+            } else {
+                entry.setValue(age);
+            }
+        }
     }
 
     private void addChunkObjects(Chunk chunk) {
@@ -99,9 +136,18 @@ public final class WorldChunks {
         }
 
         objectsByChunk.put(chunk.pos(), objects);
+        // Новый чанк появляется затемнённым и проявляется за fadeDuration.
+        // При выключенном эффекте яркость не трогаем вообще.
+        if (fadeDuration > 0.0f) {
+            fadeAges.put(chunk.pos(), 0.0f);
+            for (GameObject object : objects) {
+                object.setTint(fadeFrom);
+            }
+        }
     }
 
     private void removeChunkObjects(Chunk chunk) {
+        fadeAges.remove(chunk.pos());
         List<GameObject> objects = objectsByChunk.remove(chunk.pos());
         if (objects == null) {
             return;

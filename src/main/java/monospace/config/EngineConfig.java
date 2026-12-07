@@ -81,6 +81,9 @@ public final class EngineConfig {
     // Радиус подгрузки в чанках: по горизонтали и по вертикали.
     public final int chunkLoadRadiusXZ;
     public final int chunkLoadRadiusY;
+    // Проявление чанка при загрузке: длительность и начальная яркость.
+    public final float chunkFadeIn;
+    public final float chunkFadeFrom;
 
     // --- Взаимодействие с блоками ---
     // Дальность луча, задержка разрушения и длительность анимации.
@@ -170,6 +173,8 @@ public final class EngineConfig {
         chunkSectionHeight = reader.intValue("chunk.sectionHeight", 256, 16, 1024);
         chunkLoadRadiusXZ = reader.intValue("chunk.loadRadiusXZ", 1, 0, 8);
         chunkLoadRadiusY = reader.intValue("chunk.loadRadiusY", 1, 0, 4);
+        chunkFadeIn = reader.floatValue("chunk.fadeIn", 0.5f, 0.0f, 5.0f);
+        chunkFadeFrom = reader.floatValue("chunk.fadeFrom", 0.2f, 0.0f, 1.0f);
 
         interactionReach = reader.floatValue("interaction.reach", 6.0f, 1.0f, 64.0f);
         interactionBreakDelay = reader.floatValue("interaction.breakDelay", 0.35f, 0.05f, 5.0f);
