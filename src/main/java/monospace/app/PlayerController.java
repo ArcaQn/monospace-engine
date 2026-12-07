@@ -99,8 +99,22 @@ public final class PlayerController {
         float feetY = position.y - EYE_HEIGHT;
         float feetZ = position.z;
 
+        float deltaY = verticalDelta(deltaTime, vertical, feetX, feetY, feetZ);
+
+        // Движение по осям отдельно: упёрлись в блок по одной оси — по остальным
+        // движение продолжается, получается скольжение вдоль стены.
+        feetX = moveHorizontal(feetX, feetY, feetZ, deltaX, true);
+        feetZ = moveHorizontal(feetX, feetY, feetZ, deltaZ, false);
+        feetY = moveVertical(feetX, feetY, feetZ, deltaY);
+
+        camera.setPosition(feetX, feetY + EYE_HEIGHT, feetZ);
+    }
+
+    // Вертикальный шаг за кадр: гравитация, прыжок или свободный подъём.
+    private float verticalDelta(float deltaTime, float vertical, float feetX, float feetY, float feetZ) {
         boolean jumpHeld = vertical > 0.0f;
         float deltaY;
+
         if (gravityEnabled) {
             // Опора проверяется каждый кадр. Небольшое окно после схода с края
             // (coyote time) позволяет прыгнуть, если блок только что пропал
@@ -120,15 +134,9 @@ public final class PlayerController {
             timeSinceGrounded = COYOTE_TIME + 1.0f;
             deltaY = vertical * MOVE_SPEED * deltaTime;
         }
+
         previousJumpHeld = jumpHeld;
-
-        // Движение по осям отдельно: упёрлись в блок по одной оси — по остальным
-        // движение продолжается, получается скольжение вдоль стены.
-        feetX = moveHorizontal(feetX, feetY, feetZ, deltaX, true);
-        feetZ = moveHorizontal(feetX, feetY, feetZ, deltaZ, false);
-        feetY = moveVertical(feetX, feetY, feetZ, deltaY);
-
-        camera.setPosition(feetX, feetY + EYE_HEIGHT, feetZ);
+        return deltaY;
     }
 
     // Двигает по X или Z, дробя шаг: иначе на большой скорости игрок проскочит блок.

@@ -1,6 +1,5 @@
-package monospace.world.chunk;
+package monospace.world.block;
 
-import monospace.world.BlockType;
 
 /**
  * Трассировка луча по трёхмерной сетке блоков (алгоритм Amanatides & Woo).

@@ -1,8 +1,8 @@
-package monospace.world;
+package monospace.world.block;
 
 import monospace.world.chunk.Chunk;
 import monospace.world.chunk.ChunkPos;
-import monospace.world.chunk.TerrainGenerator;
+import monospace.world.generation.TerrainGenerator;
 
 import org.junit.jupiter.api.Test;
 

@@ -1,6 +1,9 @@
 package monospace.gfx;
 
-import monospace.world.BlockType;
+import monospace.world.block.BlockType;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Превращает описание блока в материал.
@@ -12,6 +15,17 @@ import monospace.world.BlockType;
 public final class BlockMaterials {
 
     private BlockMaterials() {
+    }
+
+    // Материал для каждого твёрдого типа блока: воздух рисовать нечем.
+    public static Map<BlockType, Material> createAll() {
+        Map<BlockType, Material> materials = new LinkedHashMap<>();
+        for (BlockType type : BlockType.values()) {
+            if (type.solid()) {
+                materials.put(type, create(type));
+            }
+        }
+        return materials;
     }
 
     public static Material create(BlockType type) {

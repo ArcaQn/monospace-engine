@@ -1,7 +1,8 @@
-package monospace.world.chunk;
+package monospace.world.generation;
 
-import monospace.world.BlockType;
-import monospace.world.PerlinNoise;
+import monospace.world.chunk.Chunk;
+import monospace.world.block.BlockAccess;
+import monospace.world.block.BlockType;
 
 import java.util.List;
 

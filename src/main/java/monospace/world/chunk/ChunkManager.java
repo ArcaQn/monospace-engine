@@ -1,6 +1,9 @@
 package monospace.world.chunk;
 
-import monospace.world.BlockType;
+import monospace.world.block.BlockAccess;
+import monospace.world.block.BlockPos;
+import monospace.world.generation.TerrainGenerator;
+import monospace.world.block.BlockType;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -186,8 +189,12 @@ public final class ChunkManager implements BlockAccess {
         edits.computeIfAbsent(pos, key -> new HashMap<>())
                 .put(new BlockPos(worldX, worldY, worldZ), type);
         markDirty(pos);
+        markNeighbourChunksDirty(pos, localX, localY, localZ);
+        return true;
+    }
 
-        // Блок на границе чанка — сосед тоже нужно перестроить.
+    // Блок на границе чанка: сосед тоже нужно перестроить, у него меняется грань.
+    private void markNeighbourChunksDirty(ChunkPos pos, int localX, int localY, int localZ) {
         if (localX == 0) {
             markDirty(new ChunkPos(pos.x() - 1, pos.y(), pos.z()));
         }
@@ -206,7 +213,6 @@ public final class ChunkManager implements BlockAccess {
         if (localZ == sizeXZ - 1) {
             markDirty(new ChunkPos(pos.x(), pos.y(), pos.z() + 1));
         }
-        return true;
     }
 
     private void markDirty(ChunkPos pos) {

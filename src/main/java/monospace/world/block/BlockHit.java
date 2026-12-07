@@ -1,4 +1,4 @@
-package monospace.world.chunk;
+package monospace.world.block;
 
 /**
  * Результат трассировки луча по блокам: координаты блока и нормаль грани,

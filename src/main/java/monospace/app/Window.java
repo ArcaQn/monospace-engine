@@ -11,45 +11,30 @@ import org.lwjgl.glfw.GLFWVidMode;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.system.MemoryStack;
 
-import java.awt.image.BufferedImage;
-import java.io.File;
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.nio.DoubleBuffer;
 import java.nio.IntBuffer;
-
-import javax.imageio.ImageIO;
 
 import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL11.*;
 import static org.lwjgl.system.MemoryStack.stackPush;
 import static org.lwjgl.system.MemoryUtil.NULL;
-import static org.lwjgl.system.MemoryUtil.memAlloc;
-import static org.lwjgl.system.MemoryUtil.memFree;
 
 /**
- * Окно и главный цикл: создаёт контекст OpenGL, обрабатывает ввод и передаёт
- * сцену и камеру в {@link Renderer}. Всё, что связано с рисованием, живёт в рендерере.
+ * Окно и главный цикл: создаёт контекст OpenGL, принимает ввод и передаёт
+ * сцену и камеру в {@link Renderer}. Всё, что связано с рисованием, живёт
+ * в рендерере; здесь — только окно, ввод и порядок обновления за кадр.
  */
 public class Window {
 
     private final EngineConfig config;
+    private final Input input = new Input();
 
     // Дескриптор («номерок») окна.
     private long window;
 
-    // Состояние перетаскивания мышью: вращаем камеру только с зажатой ЛКМ.
-    private boolean dragging;
-    private double lastMouseX;
-    private double lastMouseY;
-
-    // Состояние клавиш: true — зажата. Индекс — код клавиши GLFW.
-    private final boolean[] keys = new boolean[GLFW_KEY_LAST + 1];
-    // Состояние кнопок мыши: ЛКМ и ПКМ нужны для блоков, ЛКМ ещё и для облёта.
-    private final boolean[] mouseButtons = new boolean[GLFW_MOUSE_BUTTON_LAST + 1];
-
-    // Полноэкранный режим.
+    // Полноэкранный режим и запомненное положение окна, чтобы вернуться назад.
     private boolean fullscreen;
     private int windowedX = 100;
     private int windowedY = 100;
@@ -152,105 +137,69 @@ public class Window {
 
     private void registerCallbacks() {
         glfwSetKeyCallback(window, (win, key, scancode, action, mods) -> {
-            if (key == GLFW_KEY_ESCAPE && action == GLFW_RELEASE) {
-                glfwSetWindowShouldClose(win, true);
-            }
-
-            // F1 — однократное событие: GLFW_REPEAT режим не переключает.
-            if (key == GLFW_KEY_F1 && action == GLFW_PRESS) {
-                camera.toggleMode();
-                applyCursorMode();
-            }
-
-            if (key == GLFW_KEY_F11 && action == GLFW_PRESS) {
-                toggleFullscreen();
-            }
-
-            if (key == GLFW_KEY_F2 && action == GLFW_PRESS) {
-                renderer.toggleAsciiMode();
-            }
-
-            // F3 — затухание далёких символов в ASCII-режиме.
-            if (key == GLFW_KEY_F3 && action == GLFW_PRESS) {
-                renderer.toggleFade();
-            }
-
-            // F4 — циклическое переключение палитры.
-            if (key == GLFW_KEY_F4 && action == GLFW_PRESS) {
-                renderer.nextPalette();
-            }
-
-            // F6 — гравитация вкл/выкл. Только по нажатию: удержание не повторяет.
-            if (key == GLFW_KEY_F6 && action == GLFW_PRESS && player != null) {
-                player.toggleGravity();
-            }
-
-            // Z/X — размер ячейки ASCII; повтор при удержании.
-            if (key == GLFW_KEY_Z && (action == GLFW_PRESS || action == GLFW_REPEAT)) {
-                renderer.shrinkCell();
-            }
-            if (key == GLFW_KEY_X && (action == GLFW_PRESS || action == GLFW_REPEAT)) {
-                renderer.growCell();
-            }
-
-            if (key < 0 || key > GLFW_KEY_LAST) {
-                return;
-            }
-
-            if (action == GLFW_PRESS) {
-                keys[key] = true;
-            } else if (action == GLFW_RELEASE) {
-                keys[key] = false;
-            }
+            handleKeyAction(key, action);
+            input.onKey(key, action);
         });
 
         glfwSetMouseButtonCallback(window, (win, button, action, mods) -> {
-            if (button >= 0 && button <= GLFW_MOUSE_BUTTON_LAST) {
-                if (action == GLFW_PRESS) {
-                    mouseButtons[button] = true;
-                } else if (action == GLFW_RELEASE) {
-                    mouseButtons[button] = false;
-                }
-            }
-
-            if (button != GLFW_MOUSE_BUTTON_LEFT) {
-                return;
-            }
-
-            if (action == GLFW_PRESS) {
-                dragging = true;
+            input.onMouseButton(button, action);
+            if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
                 // Запоминаем точку, от которой считаем смещение мыши.
-                try (MemoryStack stack = stackPush()) {
-                    DoubleBuffer pX = stack.mallocDouble(1);
-                    DoubleBuffer pY = stack.mallocDouble(1);
-                    glfwGetCursorPos(win, pX, pY);
-                    lastMouseX = pX.get(0);
-                    lastMouseY = pY.get(0);
-                }
-            } else if (action == GLFW_RELEASE) {
-                dragging = false;
+                double[] cursor = cursorPosition(win);
+                input.resetPointer(cursor[0], cursor[1]);
             }
         });
 
         glfwSetCursorPosCallback(window, (win, xPos, yPos) -> {
+            float deltaX = input.pointerDeltaX(xPos);
+            float deltaY = input.pointerDeltaY(yPos);
+            input.resetPointer(xPos, yPos);
+
             if (camera.mode() == Camera.Mode.FIRST_PERSON) {
                 // В этом режиме курсор захвачен, кнопку держать не нужно.
-                camera.look(xPos - lastMouseX, yPos - lastMouseY);
-                lastMouseX = xPos;
-                lastMouseY = yPos;
-                return;
+                camera.look(deltaX, deltaY);
+            } else if (input.dragging()) {
+                camera.orbit(deltaX, deltaY);
             }
-
-            if (!dragging) {
-                return;
-            }
-
-            camera.orbit(xPos - lastMouseX, yPos - lastMouseY);
-            lastMouseX = xPos;
-            lastMouseY = yPos;
         });
 
         glfwSetScrollCallback(window, (win, xOffset, yOffset) -> camera.zoom(yOffset));
+    }
+
+    // Горячие клавиши, которые срабатывают один раз на нажатие.
+    private void handleKeyAction(int key, int action) {
+        if (key == GLFW_KEY_ESCAPE && action == GLFW_RELEASE) {
+            glfwSetWindowShouldClose(window, true);
+        }
+
+        // Z/X — размер ячейки ASCII; повтор при удержании.
+        if ((action == GLFW_PRESS || action == GLFW_REPEAT) && key == GLFW_KEY_Z) {
+            renderer.shrinkCell();
+        }
+        if ((action == GLFW_PRESS || action == GLFW_REPEAT) && key == GLFW_KEY_X) {
+            renderer.growCell();
+        }
+
+        if (action != GLFW_PRESS) {
+            return;
+        }
+
+        switch (key) {
+            case GLFW_KEY_F1 -> {
+                camera.toggleMode();
+                applyCursorMode();
+            }
+            case GLFW_KEY_F11 -> toggleFullscreen();
+            case GLFW_KEY_F2 -> renderer.toggleAsciiMode();
+            // F3 — затухание далёких символов в ASCII-режиме.
+            case GLFW_KEY_F3 -> renderer.toggleFade();
+            // F4 — циклическое переключение палитры.
+            case GLFW_KEY_F4 -> renderer.nextPalette();
+            // F6 — гравитация вкл/выкл.
+            case GLFW_KEY_F6 -> player.toggleGravity();
+            default -> {
+            }
+        }
     }
 
     // Начальный viewport и aspect: без этого картинка при старте может быть растянута.
@@ -273,35 +222,15 @@ public class Window {
         int fpsFrames = 0;
 
         while (!glfwWindowShouldClose(window)) {
-            // deltaTime — секунды с прошлого кадра. Ограничение сверху не даёт камере
-            // «телепортироваться» после паузы или перетаскивания окна.
+            // deltaTime — секунды с прошлого кадра. Ограничение сверху не даёт
+            // камере «телепортироваться» после паузы или перетаскивания окна.
             double now = glfwGetTime();
-            float deltaTime = (float) (now - previousTime);
+            float deltaTime = Math.min((float) (now - previousTime), 0.1f);
             previousTime = now;
-            deltaTime = Math.min(deltaTime, 0.1f);
 
-            float turn = pressed(GLFW_KEY_Q) - pressed(GLFW_KEY_E);
-            float forward = pressed(GLFW_KEY_W) - pressed(GLFW_KEY_S);
-            float strafe = pressed(GLFW_KEY_D) - pressed(GLFW_KEY_A);
-            float vertical = pressed(GLFW_KEY_SPACE)
-                    - Math.max(pressed(GLFW_KEY_LEFT_SHIFT), pressed(GLFW_KEY_RIGHT_SHIFT));
-
-            player.update(camera, deltaTime, turn, forward, strafe, vertical);
-            worldChunks.update(camera.position().x, camera.position().y, camera.position().z, deltaTime);
-
-            // Блоки трогаем только в режиме от первого лица: в облёте ЛКМ
-            // занята вращением камеры.
-            boolean firstPerson = camera.mode() == Camera.Mode.FIRST_PERSON;
-            blockInteraction.update(camera, deltaTime,
-                    firstPerson && mouseButtons[GLFW_MOUSE_BUTTON_LEFT],
-                    firstPerson && mouseButtons[GLFW_MOUSE_BUTTON_RIGHT]);
-
+            update(deltaTime);
             renderer.render(scene, camera);
-
-            // Отладочный скриншот на 3-м кадре.
-            if (config.screenshotPath != null && frameCount == 2) {
-                saveScreenshot(config.screenshotPath);
-            }
+            saveScreenshotIfNeeded();
 
             glfwSwapBuffers(window);
             glfwPollEvents();
@@ -309,8 +238,7 @@ public class Window {
             fpsFrames++;
             fpsTimer += deltaTime;
             if (fpsTimer >= 0.5) {
-                int fps = (int) Math.round(fpsFrames / fpsTimer);
-                glfwSetWindowTitle(window, config.title + " | FPS: " + fps);
+                updateWindowTitle(fpsFrames, fpsTimer);
                 fpsFrames = 0;
                 fpsTimer = 0.0;
             }
@@ -322,9 +250,42 @@ public class Window {
         }
     }
 
-    // 1, если клавиша зажата, иначе 0.
-    private int pressed(int key) {
-        return keys[key] ? 1 : 0;
+    // deltaTime — секунды с прошлого кадра. Ограничение сверху не даёт камере
+    // «телепортироваться» после паузы или перетаскивания окна.
+    private float nextDeltaTime(double previousTime) {
+        float deltaTime = (float) (glfwGetTime() - previousTime);
+        return Math.min(deltaTime, 0.1f);
+    }
+
+    // Один кадр игровой логики: ввод, физика, чанки, взаимодействие с блоками.
+    private void update(float deltaTime) {
+        float turn = input.pressed(GLFW_KEY_Q) - input.pressed(GLFW_KEY_E);
+        float forward = input.pressed(GLFW_KEY_W) - input.pressed(GLFW_KEY_S);
+        float strafe = input.pressed(GLFW_KEY_D) - input.pressed(GLFW_KEY_A);
+        float vertical = input.pressed(GLFW_KEY_SPACE)
+                - Math.max(input.pressed(GLFW_KEY_LEFT_SHIFT), input.pressed(GLFW_KEY_RIGHT_SHIFT));
+
+        player.update(camera, deltaTime, turn, forward, strafe, vertical);
+        worldChunks.update(camera.position().x, camera.position().y, camera.position().z, deltaTime);
+
+        // Блоки трогаем только в режиме от первого лица: в облёте ЛКМ
+        // занята вращением камеры.
+        boolean firstPerson = camera.mode() == Camera.Mode.FIRST_PERSON;
+        blockInteraction.update(camera, deltaTime,
+                firstPerson && input.mouseDown(GLFW_MOUSE_BUTTON_LEFT),
+                firstPerson && input.mouseDown(GLFW_MOUSE_BUTTON_RIGHT));
+    }
+
+    private void updateWindowTitle(int fpsFrames, double fpsTimer) {
+        int fps = (int) Math.round(fpsFrames / fpsTimer);
+        glfwSetWindowTitle(window, config.title + " | FPS: " + fps);
+    }
+
+    // Отладочный скриншот на 3-м кадре.
+    private void saveScreenshotIfNeeded() {
+        if (config.screenshotPath != null && frameCount == 2) {
+            Screenshot.save(config.screenshotPath, framebufferWidth, framebufferHeight);
+        }
     }
 
     // Переключает полноэкранный и оконный режимы, сохраняя параметры окна.
@@ -369,43 +330,19 @@ public class Window {
         glfwSetInputMode(window, GLFW_CURSOR,
                 firstPerson ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
 
-        // Новая точка отсчёта для смещения мыши: иначе после переключения
-        // курсор «прыгает» и камера дёргается.
-        try (MemoryStack stack = stackPush()) {
-            DoubleBuffer pX = stack.mallocDouble(1);
-            DoubleBuffer pY = stack.mallocDouble(1);
-            glfwGetCursorPos(window, pX, pY);
-            lastMouseX = pX.get(0);
-            lastMouseY = pY.get(0);
-        }
-
-        dragging = false;
+        // Новая точка отсчёта для смещения мыши.
+        double[] cursor = cursorPosition(window);
+        input.resetPointer(cursor[0], cursor[1]);
+        input.stopDragging();
     }
 
-    // Сохраняет текущий кадр в PNG (для отладки «вслепую»).
-    private void saveScreenshot(String path) {
-        int w = framebufferWidth;
-        int h = framebufferHeight;
-        ByteBuffer pixels = memAlloc(w * h * 4);
-        try {
-            glReadBuffer(GL_BACK);
-            glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-            BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-            for (int y = 0; y < h; y++) {
-                for (int x = 0; x < w; x++) {
-                    int i = (y * w + x) * 4;
-                    int r = pixels.get(i) & 0xFF;
-                    int g = pixels.get(i + 1) & 0xFF;
-                    int b = pixels.get(i + 2) & 0xFF;
-                    image.setRGB(x, h - 1 - y, (0xFF << 24) | (r << 16) | (g << 8) | b);
-                }
-            }
-            ImageIO.write(image, "png", new File(path));
-            System.out.println("Screenshot saved: " + path);
-        } catch (IOException e) {
-            System.err.println("Failed to save screenshot: " + e.getMessage());
-        } finally {
-            memFree(pixels);
+    // Позиция курсора в координатах окна: dx и dy для камеры.
+    private double[] cursorPosition(long handle) {
+        try (MemoryStack stack = stackPush()) {
+            DoubleBuffer x = stack.mallocDouble(1);
+            DoubleBuffer y = stack.mallocDouble(1);
+            glfwGetCursorPos(handle, x, y);
+            return new double[] { x.get(0), y.get(0) };
         }
     }
 

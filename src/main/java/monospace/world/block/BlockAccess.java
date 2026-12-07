@@ -1,6 +1,5 @@
-package monospace.world.chunk;
+package monospace.world.block;
 
-import monospace.world.BlockType;
 
 /**
  * Доступ к блоку по мировым координатам.

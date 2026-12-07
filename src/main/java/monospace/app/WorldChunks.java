@@ -6,7 +6,7 @@ import monospace.gfx.Mesh;
 import monospace.gfx.MeshData;
 import monospace.scene.GameObject;
 import monospace.scene.Scene;
-import monospace.world.BlockType;
+import monospace.world.block.BlockType;
 import monospace.world.chunk.Chunk;
 import monospace.world.chunk.ChunkManager;
 import monospace.world.chunk.ChunkMesher;
@@ -17,7 +17,6 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.LinkedHashMap;
 
 /**
  * Связывает чанки со сценой: на каждый загруженный чанк создаёт объекты сцены,
@@ -39,7 +38,7 @@ public final class WorldChunks {
     // Возраст проявления каждого чанка: пока чанк не «проявился», он затемнён.
     private final Map<ChunkPos, Float> fadeAges = new HashMap<>();
     // Материал на тип блока общий для всех чанков.
-    private final Map<BlockType, Material> materials = new LinkedHashMap<>();
+    private final Map<BlockType, Material> materials = BlockMaterials.createAll();
 
     private int lastReportedCount = -1;
 
@@ -48,12 +47,6 @@ public final class WorldChunks {
         this.scene = scene;
         this.fadeDuration = fadeDuration;
         this.fadeFrom = fadeFrom;
-
-        for (BlockType type : BlockType.values()) {
-            if (type.solid()) {
-                materials.put(type, BlockMaterials.create(type));
-            }
-        }
     }
 
     public ChunkManager manager() {

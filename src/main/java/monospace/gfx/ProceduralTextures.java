@@ -1,6 +1,6 @@
 package monospace.gfx;
 
-import monospace.world.BlockType;
+import monospace.world.block.BlockType;
 
 import java.util.Random;
 

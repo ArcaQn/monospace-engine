@@ -1,7 +1,8 @@
 package monospace.world.chunk;
 
+import monospace.world.block.BlockAccess;
 import monospace.gfx.MeshData;
-import monospace.world.BlockType;
+import monospace.world.block.BlockType;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

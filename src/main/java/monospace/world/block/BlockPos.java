@@ -1,4 +1,4 @@
-package monospace.world.chunk;
+package monospace.world.block;
 
 /**
  * Координаты одного блока в мире.

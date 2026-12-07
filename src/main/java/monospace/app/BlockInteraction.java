@@ -8,16 +8,15 @@ import monospace.gfx.Mesh;
 import monospace.gfx.MeshData;
 import monospace.scene.GameObject;
 import monospace.scene.Scene;
-import monospace.world.BlockType;
-import monospace.world.chunk.BlockHit;
-import monospace.world.chunk.BlockRaycaster;
+import monospace.world.block.BlockType;
+import monospace.world.block.BlockHit;
+import monospace.world.block.BlockRaycaster;
 import monospace.world.chunk.ChunkManager;
 
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.LinkedHashMap;
 
 /**
  * Взаимодействие с блоками: установка по правой кнопке, разрушение по левой.
@@ -41,8 +40,8 @@ public final class BlockInteraction {
     private final EngineConfig config;
     private final PlayerController player;
 
-    // Материал на тип блока общий: цвет берётся из BlockType.
-    private final Map<BlockType, Material> materials = new LinkedHashMap<>();
+    // Материал на тип блока общий: цвет и текстура берутся из описания блока.
+    private final Map<BlockType, Material> materials = BlockMaterials.createAll();
     private final List<Effect> effects = new ArrayList<>();
 
     private BlockHit target;
@@ -57,12 +56,6 @@ public final class BlockInteraction {
         this.scene = scene;
         this.config = config;
         this.player = player;
-
-        for (BlockType type : BlockType.values()) {
-            if (type.solid()) {
-                materials.put(type, BlockMaterials.create(type));
-            }
-        }
     }
 
     // Блок, на который сейчас смотрит камера (может быть null).
@@ -142,7 +135,7 @@ public final class BlockInteraction {
 
     private void spawnEffect(int x, int y, int z, BlockType type, boolean placing) {
         GameObject object = new GameObject(placing ? "place_effect" : "break_effect");
-        object.setMesh(new Mesh(cubeMeshData()));
+        object.setMesh(new Mesh(MeshData.cube()));
         object.setMaterial(materials.get(type));
         object.transform().setPosition(x + 0.5f, y + 0.5f, z + 0.5f);
         object.transform().setScale(placing ? PLACE_START_SCALE : 1.0f,
@@ -175,41 +168,6 @@ public final class BlockInteraction {
                 iterator.remove();
             }
         }
-    }
-
-    // Призрак блока: куб 1x1x1, центр которого совпадает с центром блока.
-    private static MeshData cubeMeshData() {
-        float[] positions = {
-                // передняя грань
-                -0.5f, -0.5f, 0.5f, 0.5f, -0.5f, 0.5f, 0.5f, 0.5f, 0.5f, -0.5f, 0.5f, 0.5f,
-                // задняя
-                -0.5f, -0.5f, -0.5f, -0.5f, 0.5f, -0.5f, 0.5f, 0.5f, -0.5f, 0.5f, -0.5f, -0.5f,
-                // левая
-                -0.5f, -0.5f, -0.5f, -0.5f, -0.5f, 0.5f, -0.5f, 0.5f, 0.5f, -0.5f, 0.5f, -0.5f,
-                // правая
-                0.5f, -0.5f, 0.5f, 0.5f, -0.5f, -0.5f, 0.5f, 0.5f, -0.5f, 0.5f, 0.5f, 0.5f,
-                // нижняя
-                -0.5f, -0.5f, -0.5f, 0.5f, -0.5f, -0.5f, 0.5f, -0.5f, 0.5f, -0.5f, -0.5f, 0.5f,
-                // верхняя
-                -0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, -0.5f, -0.5f, 0.5f, -0.5f
-        };
-        float[] uvs = {
-                0, 0, 1, 0, 1, 1, 0, 1,
-                0, 0, 1, 0, 1, 1, 0, 1,
-                0, 0, 1, 0, 1, 1, 0, 1,
-                0, 0, 1, 0, 1, 1, 0, 1,
-                0, 0, 1, 0, 1, 1, 0, 1,
-                0, 0, 1, 0, 1, 1, 0, 1
-        };
-        int[] indices = {
-                0, 1, 2, 0, 2, 3,
-                4, 5, 6, 4, 6, 7,
-                8, 9, 10, 8, 10, 11,
-                12, 13, 14, 12, 14, 15,
-                16, 17, 18, 16, 18, 19,
-                20, 21, 22, 20, 22, 23
-        };
-        return new MeshData(positions, uvs, indices);
     }
 
     // Одна анимация: объект-призрак и время его жизни.

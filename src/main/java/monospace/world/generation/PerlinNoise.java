@@ -1,4 +1,4 @@
-package monospace.world;
+package monospace.world.generation;
 
 import java.util.Random;
 

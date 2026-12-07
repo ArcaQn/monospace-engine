@@ -1,9 +1,9 @@
 package monospace.app;
 
 import monospace.camera.Camera;
-import monospace.world.BlockType;
+import monospace.world.block.BlockType;
 import monospace.world.chunk.ChunkManager;
-import monospace.world.chunk.TerrainGenerator;
+import monospace.world.generation.TerrainGenerator;
 
 import org.junit.jupiter.api.Test;
 

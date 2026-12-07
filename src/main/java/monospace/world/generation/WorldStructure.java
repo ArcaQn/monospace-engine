@@ -1,6 +1,7 @@
-package monospace.world.chunk;
+package monospace.world.generation;
 
-import monospace.world.BlockType;
+import monospace.world.block.BlockAccess;
+import monospace.world.chunk.Chunk;
 
 /**
  * Точка расширения для объектов и структур, которые могут пересекать границы чанков.

@@ -1,4 +1,4 @@
-package monospace.world;
+package monospace.world.block;
 
 import java.util.ArrayList;
 import java.util.Collections;

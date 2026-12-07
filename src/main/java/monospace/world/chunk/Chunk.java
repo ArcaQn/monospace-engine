@@ -1,6 +1,6 @@
 package monospace.world.chunk;
 
-import monospace.world.BlockType;
+import monospace.world.block.BlockType;
 
 /**
  * Хранилище блоков одного чанка.

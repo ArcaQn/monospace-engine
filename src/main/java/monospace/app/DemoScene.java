@@ -11,7 +11,7 @@ import monospace.scene.GameObject;
 import monospace.scene.Light;
 import monospace.scene.Scene;
 import monospace.world.chunk.ChunkManager;
-import monospace.world.chunk.TerrainGenerator;
+import monospace.world.generation.TerrainGenerator;
 
 import java.io.IOException;
 import java.nio.file.Files;

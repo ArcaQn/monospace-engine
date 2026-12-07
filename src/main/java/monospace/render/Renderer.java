@@ -144,7 +144,7 @@ public class Renderer {
         framebuffer.bind();
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glClear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
-        renderScene(scene, camera);
+        drawObjects(scene, camera);
         framebuffer.generateMipmaps();
         GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
     }
@@ -153,11 +153,11 @@ public class Renderer {
         GL11.glViewport(0, 0, width, height);
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glClear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
-        renderScene(scene, camera);
+        drawObjects(scene, camera);
     }
 
     // Рисует все объекты сцены с освещением в текущий framebuffer.
-    private void renderScene(Scene scene, Camera camera) {
+    private void drawObjects(Scene scene, Camera camera) {
         sceneShader.bind();
         sceneShader.setMatrix4("uView", camera.viewMatrix());
         sceneShader.setMatrix4("uProjection", camera.projectionMatrix());
