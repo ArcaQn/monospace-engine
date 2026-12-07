@@ -30,6 +30,9 @@ public class GameObject {
     // Яркость объекта: 1 — обычная, 0 — полностью тёмный. Нужна для плавного
     // появления чанков; меняется без пересборки материала.
     private float tint = 1.0f;
+    // Смешивание с белым: 1 — объект полностью в тумане, 0 — обычный.
+    // Так чанк появляется из белой дымки, а не из темноты.
+    private float whiten;
 
     public GameObject(String name) {
         this.name = name;
@@ -85,6 +88,15 @@ public class GameObject {
 
     public GameObject setTint(float tint) {
         this.tint = Math.max(0.0f, Math.min(1.0f, tint));
+        return this;
+    }
+
+    public float whiten() {
+        return whiten;
+    }
+
+    public GameObject setWhiten(float whiten) {
+        this.whiten = Math.max(0.0f, Math.min(1.0f, whiten));
         return this;
     }
 

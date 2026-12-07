@@ -10,6 +10,7 @@ import monospace.scene.GameObject;
 import monospace.scene.Light;
 import monospace.scene.Scene;
 
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
@@ -90,6 +91,14 @@ public class Renderer {
     // F3 — затухание далёких символов в ASCII-режиме.
     public void toggleFade() {
         fadeEnabled = !fadeEnabled;
+    }
+
+    public int paletteIndex() {
+        return paletteIndex;
+    }
+
+    public boolean fadeEnabled() {
+        return fadeEnabled;
     }
 
     public int cellSize() {
@@ -181,6 +190,7 @@ public class Renderer {
             sceneShader.setMatrix4("uModel", object.worldMatrix());
             // Затемнение задаётся объектом: так чанк можно проявлять, не трогая материал.
             sceneShader.setFloat("uTint", object.tint());
+            sceneShader.setFloat("uWhiten", object.whiten());
             object.material().apply(sceneShader);
             object.mesh().draw();
         }
@@ -257,6 +267,30 @@ public class Renderer {
         asciiShader.setFloat("uFadeStart", config.fadeStart);
         asciiShader.setFloat("uFadeEnd", config.fadeEnd);
         asciiShader.setFloat("uFadeIntensity", config.fadeIntensity);
+
+        // Туман: белая дымка по расстоянию и у границ вертикальной секции.
+        asciiShader.setInt("uFogEnabled", config.fogEnabled ? 1 : 0);
+        asciiShader.setVector3f("uFogColor", new Vector3f(config.fogR, config.fogG, config.fogB));
+        asciiShader.setFloat("uFogStart", config.fogStart);
+        asciiShader.setFloat("uFogEnd", config.fogEnd);
+        asciiShader.setFloat("uFogVertical", config.fogVertical);
+        asciiShader.setFloat("uCameraY", camera.position().y);
+
+        // Обратная матрица вида-проекции: по глубине ячейки получаем мировую точку,
+        // чтобы понять, близко ли она к верхней или нижней границе сектора.
+        Matrix4f invViewProj = new Matrix4f(camera.projectionMatrix())
+                .mul(camera.viewMatrix())
+                .invert();
+        asciiShader.setMatrix4("uInvViewProj", invViewProj);
+
+        // Границы загруженной вертикали: у них включается туман, чтобы обрез
+        // подгруженных секций не был виден при подъёме или спуске камеры.
+        float sectionHeight = config.chunkSectionHeight;
+        float cameraChunkY = (float) Math.floor(camera.position().y / sectionHeight);
+        asciiShader.setFloat("uSectionTop",
+                (cameraChunkY + config.chunkLoadRadiusY + 1.0f) * sectionHeight);
+        asciiShader.setFloat("uSectionBottom",
+                (cameraChunkY - config.chunkLoadRadiusY) * sectionHeight);
 
         GL30.glBindVertexArray(fullscreenVao);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);

@@ -15,6 +15,7 @@ import org.lwjgl.system.MemoryStack;
 import java.io.IOException;
 import java.nio.DoubleBuffer;
 import java.nio.IntBuffer;
+import java.util.Locale;
 
 import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
@@ -56,6 +57,7 @@ public class Window {
     private PlayerController player;
 
     private int frameCount;
+    private int lastFps;
 
     public Window() {
         this.config = EngineConfig.load();
@@ -203,6 +205,8 @@ public class Window {
             case GLFW_KEY_F4 -> renderer.nextPalette();
             // F6 — гравитация вкл/выкл.
             case GLFW_KEY_F6 -> player.toggleGravity();
+            // F5 — отладочная сводка в консоль.
+            case GLFW_KEY_F5 -> printDebugInfo();
             default -> {
             }
         }
@@ -283,13 +287,45 @@ public class Window {
     }
 
     private void updateWindowTitle(int fpsFrames, double fpsTimer) {
-        int fps = (int) Math.round(fpsFrames / fpsTimer);
-        glfwSetWindowTitle(window, config.title + " | FPS: " + fps);
+        lastFps = (int) Math.round(fpsFrames / fpsTimer);
+        glfwSetWindowTitle(window, config.title + " | FPS: " + lastFps);
+    }
+
+    // F5: состояние камеры, мира и рендеринга — для проверки без отладчика.
+    private void printDebugInfo() {
+        if (renderer == null || worldChunks == null || camera == null) {
+            return;
+        }
+        System.out.println("--- Debug ---");
+        System.out.println("fps: " + lastFps);
+        System.out.println("camera: x=" + format(camera.position().x)
+                + " y=" + format(camera.position().y)
+                + " z=" + format(camera.position().z)
+                + " mode=" + camera.mode());
+        System.out.println("chunks: loaded=" + worldChunks.manager().loadedCount()
+                + " radius=" + config.chunkLoadRadiusXZ + "/" + config.chunkLoadRadiusY
+                + " section=" + config.chunkSizeXZ + "x" + config.chunkSectionHeight
+                + "x" + config.chunkSizeXZ);
+        System.out.println("render: ascii=" + renderer.asciiMode()
+                + " palette=" + renderer.paletteIndex()
+                + " cell=" + renderer.cellSize()
+                + " fade=" + renderer.fadeEnabled());
+        System.out.println("fog: enabled=" + config.fogEnabled
+                + " start=" + format(config.fogStart)
+                + " end=" + format(config.fogEnd)
+                + " vertical=" + format(config.fogVertical));
+        System.out.println("player: gravity=" + player.gravityEnabled());
+    }
+
+    private static String format(float value) {
+        return String.format(Locale.ROOT, "%.2f", value);
     }
 
     // Отладочный скриншот на 3-м кадре.
     private void saveScreenshotIfNeeded() {
         if (config.screenshotPath != null && frameCount == 2) {
+            // К скриншоту печатаем ту же сводку, что и по F5: удобно сверять кадр и цифры.
+            printDebugInfo();
             Screenshot.save(config.screenshotPath, framebufferWidth, framebufferHeight);
         }
     }

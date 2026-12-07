@@ -35,6 +35,8 @@ uniform int uPaletteIndex;
 // Затемнение объекта: 1 — обычная яркость, 0 — полностью тёмный.
 // Используется для плавного появления чанков при загрузке.
 uniform float uTint;
+// Смешивание с белым: появление чанка из тумана.
+uniform float uWhiten;
 
 #include "palette.glsl"
 
@@ -110,5 +112,6 @@ void main()
     // Излучение объекта добавляется независимо от освещения.
     result += uEmissive * uEmissiveIntensity;
 
-    FragColor = vec4(applyPalette(result, uPaletteIndex) * uTint, 1.0);
+    vec3 shaded = applyPalette(result, uPaletteIndex) * uTint;
+    FragColor = vec4(mix(shaded, vec3(1.0), uWhiten), 1.0);
 }

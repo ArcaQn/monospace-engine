@@ -57,6 +57,16 @@ public final class EngineConfig {
     public final float fadeEnd;
     public final float fadeIntensity;
 
+    // --- Туман ---
+    // Белая дымка: в неё уходят далёкие объекты и границы вертикальной секции.
+    public final boolean fogEnabled;
+    public final float fogR;
+    public final float fogG;
+    public final float fogB;
+    public final float fogStart;
+    public final float fogEnd;
+    public final float fogVertical;
+
     // --- Освещение ---
     public final float ambientR;
     public final float ambientG;
@@ -153,6 +163,17 @@ public final class EngineConfig {
             fadeEnd = configuredEnd;
         }
         fadeIntensity = reader.floatValue("ascii.fadeIntensity", 0.85f, 0f, 1f);
+
+        fogEnabled = reader.boolValue("fog.enabled", true);
+        float[] fog = reader.vector("fog.color", new float[] {1f, 1f, 1f});
+        fogR = fog[0];
+        fogG = fog[1];
+        fogB = fog[2];
+        fogStart = reader.floatValue("fog.start", worldEdge * 0.55f, 0f, 10000f);
+        float configuredFogEnd = reader.floatValue("fog.end", worldEdge, 0f, 10000f);
+        fogEnd = configuredFogEnd > fogStart ? configuredFogEnd : fogStart + 0.001f;
+        // Ширина вертикальной зоны тумана у верхней и нижней границы секции.
+        fogVertical = reader.floatValue("fog.vertical", 12.0f, 1.0f, 128.0f);
 
         float[] ambient = reader.vector("lighting.ambient", new float[] {0.25f, 0.25f, 0.30f});
         ambientR = ambient[0];

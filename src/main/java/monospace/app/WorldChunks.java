@@ -103,7 +103,8 @@ public final class WorldChunks {
             List<GameObject> objects = objectsByChunk.get(entry.getKey());
             if (objects != null) {
                 for (GameObject object : objects) {
-                    object.setTint(tint);
+                    // Чанк проявляется из белой дымки: 1 - tint даёт 0.8 -> 0.
+                    object.setWhiten(1.0f - tint);
                 }
             }
 
@@ -128,7 +129,7 @@ public final class WorldChunks {
             // Материал блока может светиться, но сам чанк источником света не является:
             // иначе один светящийся блок превратил бы в лампу весь чанк.
             object.setEmitsLight(false);
-            object.setTint(tint);
+            object.setWhiten(1.0f - tint);
             scene.add(object);
             objects.add(object);
         }

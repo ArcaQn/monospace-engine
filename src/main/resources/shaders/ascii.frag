@@ -26,6 +26,18 @@ uniform float uFadeStart;
 uniform float uFadeEnd;
 uniform float uFadeIntensity;
 
+// --- Туман ---
+// Белая дымка: далёкие объекты и границы вертикальной секции растворяются в ней.
+uniform int uFogEnabled;
+uniform vec3 uFogColor;
+uniform float uFogStart;
+uniform float uFogEnd;
+uniform float uFogVertical;
+uniform mat4 uInvViewProj;   // обратная матрица вида-проекции: глубина -> мир
+uniform float uCameraY;     // высота камеры: нужна для градиента неба
+uniform float uSectionTop;   // мировая Y верхней границы сектора
+uniform float uSectionBottom;
+
 #include "palette.glsl"
 
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
@@ -39,6 +51,25 @@ float linearDepth(vec2 uv) {
     // Перспективная проекция: обратное преобразование NDC-глубины в z камеры.
     float z = d * 2.0 - 1.0;
     return (2.0 * uNearFar.x * uNearFar.y) / (uNearFar.y + uNearFar.x - z * (uNearFar.y - uNearFar.x));
+}
+
+// Мировая позиция по экранной координате и глубине: нужна для вертикального тумана.
+vec3 worldFromDepth(vec2 uv) {
+    float d = textureLod(uDepth, uv, 0.0).r;
+    vec4 ndc = vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+    vec4 world = uInvViewProj * ndc;
+    return world.xyz / max(world.w, 1.0e-6);
+}
+
+// Доля тумана: расстояние до камеры плюс близость к границам сектора по высоте.
+float fogAmount(vec3 world, float distance) {
+    if (uFogEnabled != 1) {
+        return 0.0;
+    }
+    float horizontal = smoothstep(uFogStart, uFogEnd, distance);
+    float nearTop = smoothstep(uSectionTop - uFogVertical, uSectionTop, world.y);
+    float nearBottom = 1.0 - smoothstep(uSectionBottom, uSectionBottom + uFogVertical, world.y);
+    return clamp(max(horizontal, max(nearTop, nearBottom)), 0.0, 1.0);
 }
 
 void main()
@@ -127,5 +158,11 @@ void main()
     // усиление маски «утолщает» сглаженные края символа.
     float mask = clamp(glyph * uGlyphGain, 0.0, 1.0);
 
-    FragColor = vec4(background + color * mask * uExposure * fade, 1.0);
+    // Туман смешивает готовую ячейку с белым: символы вдали и у границ секции
+    // растворяются, поэтому переход получается плавным. Считаем по фрагменту,
+    // а не по центру ячейки, иначе край тумана шёл бы ступеньками.
+    vec3 composed = background + color * mask * uExposure * fade;
+    vec3 world = worldFromDepth(screenUv);
+    float fogDistance = linearDepth(screenUv);
+    FragColor = vec4(mix(composed, uFogColor, fogAmount(world, fogDistance)), 1.0);
 }
