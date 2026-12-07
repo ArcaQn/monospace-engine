@@ -35,7 +35,6 @@ public final class PlayerController {
 
     private boolean gravityEnabled = true;
     private float velocityY;
-    private boolean onGround;
     private boolean previousJumpHeld;
 
     public PlayerController(ChunkManager world) {
@@ -99,16 +98,16 @@ public final class PlayerController {
         boolean jumpHeld = vertical > 0.0f;
         float deltaY;
         if (gravityEnabled) {
-            // Прыжок — по нажатию: удержание не подбрасывает повторно.
-            if (jumpHeld && !previousJumpHeld && onGround) {
+            // Прыжок разрешён, только если под ногами реально есть блок.
+            // Проверяем это каждый кадр, а не по запомненному флагу: иначе после
+            // схода с края можно было прыгнуть от воздуха.
+            if (jumpHeld && !previousJumpHeld && isSupported(feetX, feetY, feetZ)) {
                 velocityY = JUMP_SPEED;
-                onGround = false;
             }
             velocityY = Math.max(-MAX_FALL_SPEED, velocityY - GRAVITY * deltaTime);
             deltaY = velocityY * deltaTime;
         } else {
             velocityY = 0.0f;
-            onGround = false;
             deltaY = vertical * MOVE_SPEED * deltaTime;
         }
         previousJumpHeld = jumpHeld;
@@ -139,6 +138,11 @@ public final class PlayerController {
         return alongX ? feetX : feetZ;
     }
 
+    // Стоит ли игрок на блоке: проверяем тонкий слой прямо под ногами.
+    private boolean isSupported(float feetX, float feetY, float feetZ) {
+        return !isFree(feetX, feetY - 0.05f, feetZ);
+    }
+
     // Двигает по Y. При столкновении сверху ставит ноги на грань блока,
     // снизу — гасит подъём. Дробление шага не даёт провалиться сквозь землю.
     private float moveVertical(float feetX, float feetY, float feetZ, float deltaY) {
@@ -154,7 +158,6 @@ public final class PlayerController {
             if (step < 0.0f) {
                 // Приземление: ноги на верхнюю грань блока, который помешал.
                 feetY = (float) Math.floor(feetY + step) + 1.0f;
-                onGround = true;
             }
             velocityY = 0.0f;
             break;

@@ -1,6 +1,7 @@
 package monospace.app;
 
 import monospace.camera.Camera;
+import monospace.world.BlockType;
 import monospace.world.chunk.ChunkManager;
 import monospace.world.chunk.TerrainGenerator;
 
@@ -150,6 +151,62 @@ class PlayerControllerTest {
         assertFalse(player.overlapsBlock(camera, blockX, headBlockY + 2, blockZ));
         // И на два блока в стороне — тоже.
         assertFalse(player.overlapsBlock(camera, blockX + 2, feetBlockY, blockZ));
+    }
+
+    @Test
+    void cannotJumpInMidair() {
+        ChunkManager world = world();
+        PlayerController player = new PlayerController(world);
+        Camera camera = new Camera(true);
+
+        // Приземляемся, чтобы флаг «на земле» был выставлен.
+        for (int i = 0; i < 120; i++) {
+            player.update(camera, STEP, 0, 0, 0, 0);
+        }
+
+        // Оказываемся в воздухе, как будто только что отошли от блока.
+        camera.setPosition(camera.position().x, camera.position().y + 5.0f, camera.position().z);
+        float beforeJump = camera.position().y;
+
+        // Попытка прыжка не должна подбросить: мы не на земле.
+        player.update(camera, STEP, 0, 0, 0, 1.0f);
+        player.update(camera, STEP, 0, 0, 0, 0);
+
+        assertTrue(camera.position().y < beforeJump, "jump in midair must not lift the player");
+    }
+
+    @Test
+    void cannotJumpAfterWalkingOffLedge() {
+        ChunkManager world = world();
+        PlayerController player = new PlayerController(world);
+        Camera camera = new Camera(true);
+
+        // Ставим игрока в центр колонки и даём приземлиться: так он опирается
+        // ровно на один блок, и его можно убрать.
+        float groundTop = groundTop(world);
+        camera.setPosition(0.5f, groundTop + 5.0f, 0.5f);
+        for (int i = 0; i < 120; i++) {
+            player.update(camera, STEP, 0, 0, 0, 0);
+        }
+        assertEquals(groundTop + EYE_HEIGHT, camera.position().y, 0.05f);
+
+        // Убираем блок под ногами — игрок начинает падать.
+        int blockY = (int) Math.floor(groundTop) - 1;
+        assertTrue(world.setBlock(0, blockY, 0, BlockType.AIR),
+                "block under the player must be removed");
+
+        float yBeforeFall = camera.position().y;
+        for (int i = 0; i < 10; i++) {
+            player.update(camera, STEP, 0, 0, 0, 0);
+        }
+        assertTrue(camera.position().y < yBeforeFall, "player must start falling");
+        float yBeforeJump = camera.position().y;
+
+        // Нажатие прыжка в падении не подбрасывает.
+        player.update(camera, STEP, 0, 0, 0, 1.0f);
+        player.update(camera, STEP, 0, 0, 0, 0);
+
+        assertTrue(camera.position().y < yBeforeJump, "jump after leaving the ledge must not lift the player");
     }
 
     @Test
