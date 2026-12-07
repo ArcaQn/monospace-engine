@@ -36,10 +36,7 @@ public final class BlockMaterials {
                 .setEmissive(type.emissiveRed(), type.emissiveGreen(), type.emissiveBlue(),
                         type.emissiveIntensity());
 
-        Texture texture = ProceduralTextures.create(type);
-        if (texture != null) {
-            material.setTexture(texture);
-        }
+        material.setTexture(BlockTextures.load(type));
         return material;
     }
 }

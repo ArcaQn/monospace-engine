@@ -12,7 +12,9 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -68,8 +70,8 @@ class BlockTypeTest {
         assertEquals(0.0f, BlockType.SAND.emissiveIntensity(), 1.0e-6f);
 
         // Текстуры заданы для материалов и отсутствуют у воздуха.
-        assertNotEquals(BlockType.TextureStyle.NONE, BlockType.STONE.textureStyle());
-        assertEquals(BlockType.TextureStyle.NONE, BlockType.AIR.textureStyle());
+        assertNotNull(BlockType.STONE.texturePath());
+        assertNull(BlockType.AIR.texturePath());
     }
 
     @Test

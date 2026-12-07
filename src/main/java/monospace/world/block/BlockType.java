@@ -20,14 +20,6 @@ import java.util.Map;
  */
 public final class BlockType {
 
-    // Как получить текстуру блока. Способ остаётся описанием, а сама текстура
-    // создаётся позже — когда готов контекст OpenGL.
-    public enum TextureStyle {
-        NONE,
-        NOISE,
-        CHECKER
-    }
-
     private static final List<BlockType> REGISTRY = new ArrayList<>();
     private static final Map<Integer, BlockType> BY_ID = new HashMap<>();
     private static final Map<String, BlockType> BY_NAME = new HashMap<>();
@@ -41,40 +33,40 @@ public final class BlockType {
 
     public static final BlockType STONE = builder("stone", 1)
             .color(0.52f, 0.52f, 0.56f)
-            .texture(TextureStyle.NOISE, 26.0f)
+            .texture("textures/blocks/stone.png")
             .lighting(0.18f, 0.18f, 0.18f, 8.0f)
             .build();
 
     public static final BlockType DIRT = builder("dirt", 2)
             .color(0.44f, 0.32f, 0.22f)
-            .texture(TextureStyle.NOISE, 18.0f)
+            .texture("textures/blocks/dirt.png")
             .lighting(0.05f, 0.05f, 0.05f, 2.0f)
             .build();
 
     public static final BlockType GRASS = builder("grass", 3)
             .color(0.32f, 0.64f, 0.27f)
-            .texture(TextureStyle.NOISE, 22.0f)
+            .texture("textures/blocks/grass.png")
             .lighting(0.06f, 0.06f, 0.06f, 4.0f)
             .build();
 
     // Песок: светлее и матовый — почти без блика.
     public static final BlockType SAND = builder("sand", 4)
             .color(0.78f, 0.72f, 0.48f)
-            .texture(TextureStyle.NOISE, 34.0f)
+            .texture("textures/blocks/sand.png")
             .lighting(0.02f, 0.02f, 0.02f, 1.0f)
             .build();
 
     // Металл: сильный и резкий блик — проверка освещения.
     public static final BlockType METAL = builder("metal", 5)
             .color(0.55f, 0.58f, 0.66f)
-            .texture(TextureStyle.CHECKER, 4.0f)
+            .texture("textures/blocks/metal.png")
             .lighting(0.85f, 0.85f, 0.9f, 96.0f)
             .build();
 
     // Кристалл: светится сам — проверка излучения.
     public static final BlockType CRYSTAL = builder("crystal", 6)
             .color(0.35f, 0.85f, 0.95f)
-            .texture(TextureStyle.NOISE, 14.0f)
+            .texture("textures/blocks/crystal.png")
             .lighting(0.6f, 0.6f, 0.7f, 64.0f)
             .emissive(0.25f, 0.8f, 0.95f, 0.8f)
             .build();
@@ -87,8 +79,8 @@ public final class BlockType {
     private final float green;
     private final float blue;
 
-    private final TextureStyle textureStyle;
-    private final float textureScale;
+    // Путь к файлу текстуры внутри resources; null — будет заглушка.
+    private final String texturePath;
 
     private final float specularRed;
     private final float specularGreen;
@@ -107,8 +99,8 @@ public final class BlockType {
         this.red = builder.red;
         this.green = builder.green;
         this.blue = builder.blue;
-        this.textureStyle = builder.textureStyle;
-        this.textureScale = builder.textureScale;
+        this.texturePath = builder.texturePath;
+
         this.specularRed = builder.specularRed;
         this.specularGreen = builder.specularGreen;
         this.specularBlue = builder.specularBlue;
@@ -161,13 +153,8 @@ public final class BlockType {
         return blue;
     }
 
-    public TextureStyle textureStyle() {
-        return textureStyle;
-    }
-
-    // Размер рисунка текстуры: сколько ячеек шума или шахматки на блок.
-    public float textureScale() {
-        return textureScale;
+    public String texturePath() {
+        return texturePath;
     }
 
     public float specularRed() {
@@ -225,8 +212,7 @@ public final class BlockType {
         private float red = 1.0f;
         private float green = 1.0f;
         private float blue = 1.0f;
-        private TextureStyle textureStyle = TextureStyle.NONE;
-        private float textureScale = 16.0f;
+        private String texturePath;
         private float specularRed = 0.1f;
         private float specularGreen = 0.1f;
         private float specularBlue = 0.1f;
@@ -256,9 +242,9 @@ public final class BlockType {
             return this;
         }
 
-        Builder texture(TextureStyle style, float scale) {
-            textureStyle = style;
-            textureScale = scale;
+        // Путь к PNG/JPG внутри resources, например "textures/blocks/stone.png".
+        Builder texture(String path) {
+            texturePath = path;
             return this;
         }
 
