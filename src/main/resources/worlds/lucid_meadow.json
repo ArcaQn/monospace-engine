@@ -38,7 +38,14 @@
   },
   "features": [
     { "type": "trees", "density": 0.02, "seed": 17 },
-    { "type": "shrubs", "density": 0.05, "seed": 31 }
+    { "type": "shrubs", "density": 0.05, "seed": 31 },
+    {
+      "type": "structure",
+      "template": "selection_-8_-1_-4",
+      "x": -8,
+      "y": -1,
+      "z": -4
+    }
   ],
   "portals": [
     {

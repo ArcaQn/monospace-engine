@@ -34,6 +34,8 @@ final class StructureFeatureFactory implements WorldFeatureFactory {
         int x = params.has("x") ? params.get("x").getAsInt() : 0;
         int y = params.has("y") ? params.get("y").getAsInt() : 0;
         int z = params.has("z") ? params.get("z").getAsInt() : 0;
+        System.out.println("Structure feature: " + templateId
+                + " at " + x + " " + y + " " + z);
         return new StructureFeature(template, new BlockPos(x, y, z));
     }
 }

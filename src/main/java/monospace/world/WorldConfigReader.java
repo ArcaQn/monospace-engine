@@ -55,6 +55,11 @@ final class WorldConfigReader {
                     continue;
                 }
                 JsonObject portal = element.getAsJsonObject();
+                if (portal.has("type")) {
+                    System.err.println("World " + id + ": structure feature found in portals; "
+                            + "move it to the features array");
+                    continue;
+                }
                 String portalId = string(portal, "id", "portal_" + index);
                 int x = integer(portal, "x", 0);
                 int z = integer(portal, "z", 0);
