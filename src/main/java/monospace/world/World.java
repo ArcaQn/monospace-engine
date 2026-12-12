@@ -63,7 +63,7 @@ public final class World {
         for (PortalSpec spec : config.portals()) {
             int surface = generator.surfaceHeight(spec.x(), spec.z());
             int blockY = spec.y() != null ? spec.y()
-                    : (surface >= 0 ? surface + 1 : 0);
+                    : (surface != WorldGenerator.NO_SURFACE ? surface + 1 : 0);
             BlockPos block = new BlockPos(spec.x(), blockY, spec.z());
             WorldPortal portal = new WorldPortal(spec.id(), block,
                     spec.targetWorld(), spec.targetPortal(), spec.targetSpawn(),
@@ -142,7 +142,7 @@ public final class World {
     public PlayerPose poseAt(SpawnSpec spawn) {
         int surface = generator.surfaceHeight(spawn.x(), spawn.z());
         int feetY = spawn.y() != null ? spawn.y()
-                : (surface >= 0 ? surface + 1 : 0);
+                : (surface != WorldGenerator.NO_SURFACE ? surface + 1 : 0);
         return new PlayerPose(spawn.x() + 0.5f, feetY + PlayerController.EYE_HEIGHT,
                 spawn.z() + 0.5f, spawn.yaw(), spawn.pitch());
     }

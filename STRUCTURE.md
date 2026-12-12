@@ -59,7 +59,8 @@ src/main/java/monospace/
     ├── structure/
     │   ├── StructureTemplate.java готовый шаблон: палитра и блоки
     │   ├── StructureCatalog.java  чтение structures/*.json
-    │   └── AutoStructurePlacer.java авторазмещение у точки появления
+    │   ├── AutoStructurePlacer.java создание автофич по массиву structures
+    │   └── ScatteredStructureFeature.java разброс копий по миру
     ├── block/                   типы блоков и доступ к ним
     │   ├── BlockType.java       реестр типов: цвет, текстура, освещение
     │   ├── BlockPos.java        координаты блока
@@ -155,7 +156,7 @@ src/test/java/monospace/
 | Новая структура/объект | `WorldStructure` + фабрика в `WorldFeatures` |
 | Новый портал | запись `portals` в JSON мира |
 | Сохранение выделенной области | F7, `StructureSelectionTool`, `structures/*.json` |
-| Автоматическое размещение структуры | массив `structures` в JSON мира |
+| Автоматический разброс структуры | массив `structures` в JSON мира; `spacing` и `chance` |
 | Точное размещение структуры | feature `structure` с `template`, `x`, `y`, `z` |
 | Новая настройка окна | `engine.properties`, поле в `EngineConfig`, чтение через `ConfigReader` |
 | Новый горячий клавиша | `Window.handleKeyAction` |

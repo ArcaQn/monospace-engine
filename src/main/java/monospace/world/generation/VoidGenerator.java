@@ -23,7 +23,7 @@ public final class VoidGenerator implements WorldGenerator {
     @Override
     public int surfaceHeight(int x, int z) {
         Platform platform = platformAt(x, z);
-        return platform == null ? -1 : platform.topY - 1;
+        return platform == null ? NO_SURFACE : platform.topY - 1;
     }
 
     @Override

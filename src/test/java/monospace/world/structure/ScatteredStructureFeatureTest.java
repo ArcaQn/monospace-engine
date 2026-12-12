@@ -1,21 +1,19 @@
 package monospace.world.structure;
 
 import monospace.world.block.BlockAccess;
-import monospace.world.block.BlockType;
 import monospace.world.block.BlockPos;
+import monospace.world.block.BlockType;
 import monospace.world.chunk.Chunk;
 import monospace.world.chunk.ChunkPos;
 import monospace.world.generation.WorldGenerator;
-import monospace.world.generation.WorldStructure;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-class AutoStructurePlacerTest {
+class ScatteredStructureFeatureTest {
 
     private static final WorldGenerator FLAT = new WorldGenerator() {
         @Override
@@ -34,18 +32,16 @@ class AutoStructurePlacerTest {
     };
 
     @Test
-    void placesFirstStructureInFrontOfSpawnOnSurface() {
+    void placesStructureOnSurfaceInEachGridCell() {
         StructureTemplate template = new StructureTemplate("arch", "Arch", 1, 1, 1,
                 Map.of(new BlockPos(0, 0, 0), BlockType.STONE));
+        ScatteredStructureFeature feature = new ScatteredStructureFeature(
+                template, "arch", FLAT, 1L, 16, 1.0f);
 
-        List<WorldStructure> structures = AutoStructurePlacer.place(
-                template, "arch", 0, 0, null, 1, 32, FLAT);
-        assertEquals(1, structures.size());
+        Chunk chunk = new Chunk(new ChunkPos(0, 0, 0), 16, 128);
+        feature.generate(chunk, (BlockAccess) FLAT);
 
-        Chunk chunk = new Chunk(new ChunkPos(0, 0, -1), 16, 128);
-        structures.get(0).generate(chunk, (BlockAccess) FLAT);
-
-        // Поверхность 10, нижний блок шаблона на +1, z = spawn.z - 16.
-        assertEquals(BlockType.STONE, chunk.get(0, 11, 0));
+        // Ячейка 0 с шагом 16, центр (8,8), поверхность 10, блок на 11.
+        assertEquals(BlockType.STONE, chunk.get(8, 11, 8));
     }
 }

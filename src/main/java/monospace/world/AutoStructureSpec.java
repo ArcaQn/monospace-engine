@@ -1,8 +1,8 @@
 package monospace.world;
 
 /**
- * Автоматическое размещение сохранённого шаблона.
- * Достаточно указать template; count и spacing — необязательные настройки.
+ * Автоматическое размещение сохранённого шаблона по миру.
+ * spacing — размер ячейки сетки, chance — вероятность появления в ячейке.
  */
-public record AutoStructureSpec(String template, int count, int spacing) {
+public record AutoStructureSpec(String template, int spacing, float chance) {
 }

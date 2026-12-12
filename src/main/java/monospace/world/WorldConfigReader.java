@@ -51,15 +51,15 @@ final class WorldConfigReader {
         if (structureArray != null) {
             for (JsonElement element : structureArray) {
                 if (element.isJsonPrimitive()) {
-                    structures.add(new AutoStructureSpec(element.getAsString(), 1, 32));
+                    structures.add(new AutoStructureSpec(element.getAsString(), 48, 1.0f));
                 } else if (element.isJsonObject()) {
                     JsonObject structure = element.getAsJsonObject();
                     String template = string(structure, "template", "");
                     if (!template.isBlank()) {
-                        int count = integer(structure, "count", 1);
-                        int spacing = integer(structure, "spacing", 32);
-                        structures.add(new AutoStructureSpec(template,
-                                Math.max(1, count), Math.max(8, spacing)));
+                        int spacing = Math.max(8, integer(structure, "spacing", 48));
+                        float chance = Math.max(0.0f, Math.min(1.0f,
+                                number(structure, "chance", 1.0f)));
+                        structures.add(new AutoStructureSpec(template, spacing, chance));
                     }
                 }
             }

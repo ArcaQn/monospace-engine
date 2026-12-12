@@ -40,7 +40,9 @@
     { "type": "trees", "density": 0.02, "seed": 17 },
     { "type": "shrubs", "density": 0.05, "seed": 31 }
   ],
-  "structures": ["selection_-8_-1_-4"],
+  "structures": [
+    { "template": "selection_-8_-1_-4", "spacing": 48, "chance": 1.0 }
+  ],
   "portals": [
     {
       "id": "to_pale_dream",

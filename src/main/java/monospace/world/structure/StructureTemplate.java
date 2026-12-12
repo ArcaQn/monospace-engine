@@ -19,7 +19,23 @@ public record StructureTemplate(String id, String name,
         blocks = Map.copyOf(blocks);
     }
 
+    public int minX() {
+        return blocks.keySet().stream().mapToInt(BlockPos::x).min().orElse(0);
+    }
+
+    public int maxX() {
+        return blocks.keySet().stream().mapToInt(BlockPos::x).max().orElse(0);
+    }
+
     public int minY() {
         return blocks.keySet().stream().mapToInt(BlockPos::y).min().orElse(0);
+    }
+
+    public int minZ() {
+        return blocks.keySet().stream().mapToInt(BlockPos::z).min().orElse(0);
+    }
+
+    public int maxZ() {
+        return blocks.keySet().stream().mapToInt(BlockPos::z).max().orElse(0);
     }
 }
