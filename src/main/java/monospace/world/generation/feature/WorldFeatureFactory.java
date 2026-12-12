@@ -3,6 +3,7 @@ package monospace.world.generation.feature;
 import monospace.world.FeatureSpec;
 import monospace.world.generation.WorldGenerator;
 import monospace.world.generation.WorldStructure;
+import monospace.world.structure.StructureCatalog;
 
 /**
  * Фабрика объектов/структур по типу из JSON. Как и генераторы, фичи
@@ -12,5 +13,6 @@ public interface WorldFeatureFactory {
 
     String type();
 
-    WorldStructure create(FeatureSpec spec, WorldGenerator generator);
+    WorldStructure create(FeatureSpec spec, WorldGenerator generator,
+                          StructureCatalog structures);
 }

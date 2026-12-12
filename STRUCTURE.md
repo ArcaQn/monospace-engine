@@ -56,6 +56,9 @@ src/main/java/monospace/
     ├── ChunkSettings.java       размеры и радиусы чанков мира
     ├── SelectionBox.java        прямоугольная область выделения
     ├── StructureJson.java       экспорт области в JSON-шаблон
+    ├── structure/
+    │   ├── StructureTemplate.java готовый шаблон: палитра и блоки
+    │   └── StructureCatalog.java  чтение structures/*.json
     ├── block/                   типы блоков и доступ к ним
     │   ├── BlockType.java       реестр типов: цвет, текстура, освещение
     │   ├── BlockPos.java        координаты блока
@@ -77,7 +80,7 @@ src/main/java/monospace/
         ├── VoidGenerator.java   парящие острова в пустоте
         ├── Biome.java           биомы природного мира
         ├── WorldStructure.java  расширение для структур через границы чанков
-        └── feature/             деревья, кустарники, порталы
+        └── feature/             деревья, кустарники, порталы, пользовательские структуры
 ```
 
 Ресурсы:
@@ -151,6 +154,7 @@ src/test/java/monospace/
 | Новая структура/объект | `WorldStructure` + фабрика в `WorldFeatures` |
 | Новый портал | запись `portals` в JSON мира |
 | Сохранение выделенной области | F7, `StructureSelectionTool`, `structures/*.json` |
+| Размещение сохранённой структуры | feature `structure` с `template`, `x`, `y`, `z` в JSON мира |
 | Новая настройка окна | `engine.properties`, поле в `EngineConfig`, чтение через `ConfigReader` |
 | Новый горячий клавиша | `Window.handleKeyAction` |
 | Новый проход рендеринга | `Renderer` (или отдельный класс в `render/`) |

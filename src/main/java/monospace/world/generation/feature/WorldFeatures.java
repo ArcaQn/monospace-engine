@@ -4,6 +4,7 @@ import monospace.world.FeatureSpec;
 import monospace.world.WorldConfig;
 import monospace.world.generation.WorldGenerator;
 import monospace.world.generation.WorldStructure;
+import monospace.world.structure.StructureCatalog;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -22,6 +23,7 @@ public final class WorldFeatures {
     static {
         register(new TreeFeatureFactory());
         register(new ShrubFeatureFactory());
+        register(new StructureFeatureFactory());
     }
 
     private WorldFeatures() {
@@ -31,7 +33,8 @@ public final class WorldFeatures {
         FACTORIES.put(factory.type(), factory);
     }
 
-    public static List<WorldStructure> create(WorldConfig config, WorldGenerator generator) {
+    public static List<WorldStructure> create(WorldConfig config, WorldGenerator generator,
+                                               StructureCatalog structures) {
         List<WorldStructure> features = new ArrayList<>();
         for (FeatureSpec spec : config.features()) {
             WorldFeatureFactory factory = FACTORIES.get(spec.type());
@@ -40,7 +43,10 @@ public final class WorldFeatures {
                         + " (world " + config.id() + ")");
                 continue;
             }
-            features.add(factory.create(spec, generator));
+            WorldStructure feature = factory.create(spec, generator, structures);
+            if (feature != null) {
+                features.add(feature);
+            }
         }
         return features;
     }

@@ -16,7 +16,9 @@ import monospace.world.generation.WorldGenerators;
 import monospace.world.generation.WorldStructure;
 import monospace.world.generation.feature.PortalFeature;
 import monospace.world.generation.feature.WorldFeatures;
+import monospace.world.structure.StructureCatalog;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -68,7 +70,10 @@ public final class World {
             portals.put(block, portal);
         }
 
-        List<WorldStructure> features = WorldFeatures.create(config, generator);
+        // Пользовательские шаблоны читаются из structures/. Если каталога нет,
+        // список пуст и мир генерируется как раньше.
+        StructureCatalog structures = StructureCatalog.load(Path.of("structures"));
+        List<WorldStructure> features = WorldFeatures.create(config, generator, structures);
         // Портал ставится последним, чтобы расчистить место от деревьев.
         features.add(new PortalFeature(new ArrayList<>(portals.values())));
 
