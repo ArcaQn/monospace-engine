@@ -11,10 +11,11 @@ import java.util.Map;
 
 /**
  * Сериализует выделенную область в структуру, близкую по идее к структуре
- * Minecraft: палитра блоков + список блоков в локальных координатах.
+ * Minecraft: палитра блоков + список непустых блоков в локальных координатах.
  *
- * Локальные координаты отсчитываются от первого угла, который выбрал игрок,
- * а не от минимального: так сохраняется точка привязки структуры.
+ * Воздух не записывается: размер области задаёт полный объём, а отсутствующие
+ * в списке позиции означают воздух. Локальные координаты отсчитываются от
+ * первого угла, который выбрал игрок, а не от минимального.
  */
 public final class StructureJson {
 
@@ -35,15 +36,17 @@ public final class StructureJson {
         size.add(box.sizeZ());
         root.add("size", size);
 
-        // Палитра строится по мере обхода; воздух всегда индекс 0.
+        // Палитра строится только по непустым блокам.
         Map<String, Integer> paletteIndex = new LinkedHashMap<>();
-        paletteIndex.put(BlockType.AIR.name(), 0);
         JsonArray blocks = new JsonArray();
 
         for (int y = box.minY(); y <= box.maxY(); y++) {
             for (int z = box.minZ(); z <= box.maxZ(); z++) {
                 for (int x = box.minX(); x <= box.maxX(); x++) {
                     BlockType type = access.blockAt(x, y, z);
+                    if (type == BlockType.AIR) {
+                        continue;
+                    }
                     String blockName = type.name();
                     Integer index = paletteIndex.get(blockName);
                     if (index == null) {

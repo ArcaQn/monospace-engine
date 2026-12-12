@@ -128,9 +128,10 @@ public final class StructureSelectionTool {
             Gson gson = new GsonBuilder().setPrettyPrinting().create();
             Files.writeString(file, gson.toJson(json) + System.lineSeparator(),
                     StandardCharsets.UTF_8);
+            int savedBlocks = json.getAsJsonArray("blocks").size();
             System.out.println("Structure saved: " + file
                     + " (" + box.sizeX() + "x" + box.sizeY() + "x" + box.sizeZ()
-                    + ", " + box.blockCount() + " blocks)");
+                    + ", " + savedBlocks + " non-air blocks)");
         } catch (IOException e) {
             System.err.println("Failed to save structure: " + e.getMessage());
         }

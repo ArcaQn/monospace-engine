@@ -10,7 +10,9 @@ import monospace.world.block.BlockType;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -39,21 +41,20 @@ class StructureJsonTest {
         assertEquals(2, size.get(2).getAsInt());
 
         JsonArray palette = json.getAsJsonArray("palette");
-        assertEquals("air", palette.get(0).getAsString());
         assertTrue(contains(palette, "stone"));
         assertTrue(contains(palette, "dirt"));
         assertTrue(contains(palette, "grass"));
 
         JsonArray blocks = json.getAsJsonArray("blocks");
-        assertEquals(8, blocks.size());
+        assertEquals(3, blocks.size());
 
         JsonObject grass = findBlock(blocks, 1, 1, 0);
         assertNotNull(grass);
         assertEquals("grass", palette.get(grass.get("p").getAsInt()).getAsString());
 
-        JsonObject air = findBlock(blocks, 0, 1, 0);
-        assertNotNull(air);
-        assertEquals("air", palette.get(air.get("p").getAsInt()).getAsString());
+        // Воздух не должен попадать ни в палитру, ни в список блоков.
+        assertNull(findBlock(blocks, 0, 1, 0));
+        assertFalse(contains(palette, "air"));
     }
 
     @Test
