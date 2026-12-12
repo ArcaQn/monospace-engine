@@ -18,4 +18,8 @@ public record StructureTemplate(String id, String name,
     public StructureTemplate {
         blocks = Map.copyOf(blocks);
     }
+
+    public int minY() {
+        return blocks.keySet().stream().mapToInt(BlockPos::y).min().orElse(0);
+    }
 }

@@ -46,6 +46,25 @@ final class WorldConfigReader {
             }
         }
 
+        List<AutoStructureSpec> structures = new ArrayList<>();
+        JsonArray structureArray = array(root, "structures");
+        if (structureArray != null) {
+            for (JsonElement element : structureArray) {
+                if (element.isJsonPrimitive()) {
+                    structures.add(new AutoStructureSpec(element.getAsString(), 1, 32));
+                } else if (element.isJsonObject()) {
+                    JsonObject structure = element.getAsJsonObject();
+                    String template = string(structure, "template", "");
+                    if (!template.isBlank()) {
+                        int count = integer(structure, "count", 1);
+                        int spacing = integer(structure, "spacing", 32);
+                        structures.add(new AutoStructureSpec(template,
+                                Math.max(1, count), Math.max(8, spacing)));
+                    }
+                }
+            }
+        }
+
         List<PortalSpec> portals = new ArrayList<>();
         JsonArray portalArray = array(root, "portals");
         if (portalArray != null) {
@@ -81,7 +100,7 @@ final class WorldConfigReader {
         }
 
         return new WorldConfig(id, name, seed, generator, generatorParams,
-                chunk, spawn, environment, features, portals);
+                chunk, spawn, environment, features, structures, portals);
     }
 
     private ChunkSettings readChunk(JsonObject chunk) {

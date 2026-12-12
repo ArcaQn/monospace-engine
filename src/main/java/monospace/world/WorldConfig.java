@@ -13,5 +13,6 @@ public record WorldConfig(String id, String name, long seed,
                           ChunkSettings chunk, SpawnSpec spawn,
                           WorldEnvironment environment,
                           List<FeatureSpec> features,
+                          List<AutoStructureSpec> structures,
                           List<PortalSpec> portals) {
 }
