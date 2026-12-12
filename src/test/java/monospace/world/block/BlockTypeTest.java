@@ -83,7 +83,7 @@ class BlockTypeTest {
 
     @Test
     void terrainContainsSeveralBlockTypes() {
-        TerrainGenerator generator = new TerrainGenerator(1337L, 2.5f, 0.06f, -4.0f, List.of());
+        TerrainGenerator generator = new TerrainGenerator(1337L, 2.5f, 0.06f, -4.0f);
         // Секция ниже поверхности: там должны встретиться грунт, камень и руды.
         Chunk chunk = new Chunk(new ChunkPos(0, -1, 0), 16, 128);
         generator.generate(chunk);

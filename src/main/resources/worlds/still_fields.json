@@ -1,0 +1,42 @@
+{
+  "id": "still_fields",
+  "name": "Still Fields",
+  "seed": 99099,
+  "generator": "liminal",
+  "generatorParams": {
+    "floorY": 40,
+    "floorThickness": 2,
+    "pillarSpacing": 96,
+    "pillarHeight": 3,
+    "slabSpacing": 256
+  },
+  "chunk": { "radiusXZ": 3, "radiusY": 1 },
+  "spawn": { "x": 2, "z": 0, "yaw": 0.0, "pitch": 0.0 },
+  "environment": {
+    "skyColor": [0.80, 0.82, 0.85],
+    "fog": {
+      "enabled": true,
+      "color": [0.90, 0.90, 0.92],
+      "start": 20.0,
+      "end": 62.0,
+      "vertical": 24.0
+    },
+    "ambient": [0.60, 0.60, 0.65],
+    "sun": {
+      "direction": [-0.2, -1.0, -0.2],
+      "color": [1.0, 1.0, 1.0],
+      "intensity": 1.0
+    }
+  },
+  "features": [],
+  "portals": [
+    {
+      "id": "back_to_meadow",
+      "x": 4,
+      "z": 4,
+      "targetWorld": "lucid_meadow",
+      "targetPortal": "to_still_fields",
+      "restoreLastPosition": true
+    }
+  ]
+}

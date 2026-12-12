@@ -1,0 +1,77 @@
+{
+  "id": "lucid_meadow",
+  "name": "Lucid Meadow",
+  "seed": 1337,
+  "generator": "terrain",
+  "generatorParams": {
+    "amplitude": 5.0,
+    "frequency": 0.05,
+    "surfaceOffsetY": -6.0,
+    "mountainAmplitude": 14.0,
+    "mountainThreshold": 0.3
+  },
+  "chunk": {
+    "radiusXZ": 3,
+    "radiusY": 1
+  },
+  "spawn": {
+    "x": 0,
+    "z": 0,
+    "yaw": 0.0,
+    "pitch": 0.0
+  },
+  "environment": {
+    "skyColor": [0.42, 0.62, 0.88],
+    "fog": {
+      "enabled": true,
+      "color": [0.72, 0.82, 0.95],
+      "start": 30.0,
+      "end": 64.0,
+      "vertical": 20.0
+    },
+    "ambient": [0.30, 0.32, 0.38],
+    "sun": {
+      "direction": [-0.45, -1.0, -0.55],
+      "color": [1.0, 0.97, 0.90],
+      "intensity": 1.2
+    }
+  },
+  "features": [
+    { "type": "trees", "density": 0.02, "seed": 17 },
+    { "type": "shrubs", "density": 0.05, "seed": 31 }
+  ],
+  "portals": [
+    {
+      "id": "to_pale_dream",
+      "x": 8,
+      "z": 8,
+      "targetWorld": "pale_dream",
+      "targetPortal": "back_to_meadow",
+      "targetYaw": 180.0
+    },
+    {
+      "id": "to_endless_halls",
+      "x": -8,
+      "z": 8,
+      "targetWorld": "endless_halls",
+      "targetPortal": "back_to_meadow",
+      "targetYaw": 0.0
+    },
+    {
+      "id": "to_void_garden",
+      "x": 8,
+      "z": -8,
+      "targetWorld": "void_garden",
+      "targetPortal": "back_to_meadow",
+      "targetYaw": 90.0
+    },
+    {
+      "id": "to_still_fields",
+      "x": -8,
+      "z": -8,
+      "targetWorld": "still_fields",
+      "targetPortal": "back_to_meadow",
+      "targetYaw": -90.0
+    }
+  ]
+}

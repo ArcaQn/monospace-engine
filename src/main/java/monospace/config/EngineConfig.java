@@ -26,10 +26,14 @@ public final class EngineConfig {
     public final boolean fullscreen;
     public final boolean vsync;
     public final String title;
+    // Имя или индекс монитора для полноэкранного режима; null — монитор по умолчанию.
+    public final String windowMonitor;
 
     // --- Камера ---
     // true — стартуем в режиме от первого лица, false — в режиме облёта.
     public final boolean cameraFirstPerson;
+    // Вертикальный угол обзора в градусах.
+    public final float cameraFov;
 
     // --- Рендеринг ---
     public final boolean shadows;
@@ -80,6 +84,9 @@ public final class EngineConfig {
     public final float sunIntensity;
 
     // --- Мир ---
+    // Стартовый мир и каталог описаний миров.
+    public final String worldStart;
+    public final String worldIndex;
     public final long worldSeed;
     public final float worldAmplitude;
     public final float worldFrequency;
@@ -102,9 +109,16 @@ public final class EngineConfig {
     public final float interactionBreakDelay;
     public final float interactionAnimationSeconds;
 
+    // --- Структуры ---
+    // Инструмент выделения структуры по F7 доступен только при true.
+    public final boolean structureSelectionEnabled;
+
     // --- Отладка ---
     public final boolean smokeTest;
     public final int smokeFrames;
+    // Отладочный переход через портал по id: нужен для проверки миров без мыши.
+    public final String autoPortal;
+    public final int autoPortalFrame;
     public final String screenshotPath;
     public final String atlasDumpPath;
     // Показывать отладочную панель сразу при запуске (иначе — по F5).
@@ -118,7 +132,9 @@ public final class EngineConfig {
         fullscreen = reader.boolValue("window.fullscreen", true);
         vsync = reader.boolValue("window.vsync", true);
         title = reader.string("window.title", "Monospace");
+        windowMonitor = reader.optionalString("window.monitor");
         cameraFirstPerson = reader.boolValue("camera.firstPerson", true);
+        cameraFov = reader.floatValue("camera.fov", 60.0f, 20.0f, 120.0f);
 
         shadows = reader.boolValue("render.shadows", true);
         shadowMapSize = reader.intValue("render.shadowMapSize", 2048, 256, 8192);
@@ -203,6 +219,8 @@ public final class EngineConfig {
         sunIntensity = reader.floatValue("lighting.sun.intensity", 1.1f, 0f, 100f);
 
         // Мир: seed определяет, каким получится рельеф.
+        worldStart = reader.optionalString("world.start");
+        worldIndex = reader.string("world.index", "worlds/index.json");
         worldSeed = reader.longValue("world.seed", 1337L);
         worldAmplitude = reader.floatValue("world.amplitude", 4.0f, 0.0f, 64.0f);
         worldFrequency = reader.floatValue("world.frequency", 0.06f, 0.001f, 1.0f);
@@ -212,8 +230,11 @@ public final class EngineConfig {
         interactionBreakDelay = reader.floatValue("interaction.breakDelay", 0.35f, 0.05f, 5.0f);
         interactionAnimationSeconds = reader.floatValue("interaction.animation", 0.15f, 0.02f, 2.0f);
 
+        structureSelectionEnabled = reader.boolValue("structure.selectionEnabled", false);
         smokeTest = reader.boolValue("debug.smokeTest", false);
         smokeFrames = reader.intValue("debug.smokeFrames", 120, 1, 100000);
+        autoPortal = reader.optionalString("debug.autoPortal");
+        autoPortalFrame = reader.intValue("debug.autoPortalFrame", 2, 1, 100000);
         screenshotPath = reader.optionalString("debug.screenshot");
         atlasDumpPath = reader.optionalString("debug.atlasDump");
         debugOverlay = reader.boolValue("debug.overlay", false);

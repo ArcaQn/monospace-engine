@@ -10,10 +10,10 @@ src/main/java/monospace/
 │   ├── Window.java              окно, контекст OpenGL, колбэки, главный цикл
 │   ├── Input.java               состояние клавиатуры и мыши
 │   ├── Screenshot.java          сохранение кадра в PNG для отладки
-│   ├── DemoScene.java           сборка сцены: свет, мир, модели из models/
 │   ├── PlayerController.java    движение игрока: гравитация, прыжок, коллизии
 │   ├── WorldChunks.java         связь чанков со сценой: объекты, материалы, проявление
 │   ├── BlockInteraction.java    установка и разрушение блоков, анимация-призрак
+│   ├── StructureSelectionTool.java выделение структуры двумя кликами и JSON
 │   └── ChunkFade.java           расчёт яркости при появлении и пересборке чанка
 ├── camera/
 │   └── Camera.java              облёт (ORBIT) и полёт (FIRST_PERSON), матрицы
@@ -35,6 +35,7 @@ src/main/java/monospace/
 ├── render/                      проходы рендеринга
 │   ├── Renderer.java            теневой проход, полигональный вывод, ASCII
 │   ├── ShadowMap.java           карта теней направленного света
+│   ├── SelectionOutline.java    контур выделенной области
 │   └── GlyphAtlas.java          атлас символов для ASCII-режима
 ├── scene/
 │   ├── Scene.java               объекты, источники света, ambient
@@ -42,7 +43,19 @@ src/main/java/monospace/
 │   ├── Transform.java           положение, поворот, масштаб, мировые матрицы
 │   ├── Light.java               точечный источник света
 │   └── DirectionalLight.java    направленный свет («солнце»), источник теней
-└── world/                       мир: блоки, чанки, генерация
+└── world/                       миры, блоки, чанки, генерация
+    ├── World.java               один мир: конфигурация, состояние, загрузка/выгрузка
+    ├── WorldManager.java        активный мир, переходы, выгрузка остальных
+    ├── WorldCatalog.java        чтение worlds/index.json и описаний миров
+    ├── WorldConfig.java         конфигурация мира из JSON
+    ├── WorldState.java          последняя поза игрока и признак посещения
+    ├── WorldEnvironment.java    небо, туман, солнце, высота секции
+    ├── WorldPortal.java         разрешённый портал: блок и цель
+    ├── PortalSpec.java          описание портала из JSON
+    ├── SpawnSpec.java           точка появления
+    ├── ChunkSettings.java       размеры и радиусы чанков мира
+    ├── SelectionBox.java        прямоугольная область выделения
+    ├── StructureJson.java       экспорт области в JSON-шаблон
     ├── block/                   типы блоков и доступ к ним
     │   ├── BlockType.java       реестр типов: цвет, текстура, освещение
     │   ├── BlockPos.java        координаты блока
@@ -54,10 +67,17 @@ src/main/java/monospace/
     │   ├── Chunk.java           блоки одного участка, границы непустых слоёв
     │   ├── ChunkManager.java    загрузка, выгрузка, изменения блоков
     │   └── ChunkMesher.java     видимые грани чанка → данные сетки
-    └── generation/              процедурный рельеф
+    └── generation/              процедурные генераторы и структуры
+        ├── WorldGenerator.java  интерфейс генератора чанка
+        ├── WorldGenerators.java реестр фабрик генераторов
         ├── PerlinNoise.java     воспроизводимый шум по seed
-        ├── TerrainGenerator.java правила рельефа и типов блоков
-        └── WorldStructure.java  расширение для структур через границы чанков
+        ├── TerrainGenerator.java природный рельеф и биомы
+        ├── LiminalGenerator.java лиминальная плита, столбы и парящие плиты
+        ├── HallsGenerator.java  бесконечные залы
+        ├── VoidGenerator.java   парящие острова в пустоте
+        ├── Biome.java           биомы природного мира
+        ├── WorldStructure.java  расширение для структур через границы чанков
+        └── feature/             деревья, кустарники, порталы
 ```
 
 Ресурсы:
@@ -65,7 +85,10 @@ src/main/java/monospace/
 ```
 src/main/resources/
 ├── config/engine.properties     значения по умолчанию
-└── shaders/                     GLSL: lit, shadow, ascii, fullscreen, palette.glsl
+├── worlds/index.json            каталог миров и стартовый мир
+├── worlds/<id>.json             описания миров, порталов и объектов
+├── shaders/                     GLSL: lit, shadow, ascii, selection, fullscreen, palette.glsl
+└── textures/blocks/             текстуры блоков, включая порталы и Dream
 ```
 
 Тесты повторяют структуру пакетов:
@@ -74,8 +97,12 @@ src/main/resources/
 src/test/java/monospace/
 ├── app/ChunkFadeTest.java        яркость при появлении и пересборке чанка
 ├── app/PlayerControllerTest.java гравитация, прыжок, coyote time, коллизии
+├── app/StructureSelectionToolTest.java два клика и сохранение JSON
+├── camera/CameraTest.java       угол обзора и перспективная матрица
 ├── world/block/BlockTypeTest.java реестр блоков, параметры, состав рельефа
-└── world/chunk/ChunkManagerTest.java подгрузка, границы, правки блоков, луч
+├── world/chunk/ChunkManagerTest.java подгрузка, границы, правки блоков, луч
+├── world/WorldSystemTest.java   каталог миров, связи порталов, блок портала
+└── world/StructureJsonTest.java  размеры, оси, локальные координаты и палитра
 ```
 
 ## Порядок кадра
@@ -84,10 +111,13 @@ src/test/java/monospace/
 
 1. `Input` отдаёт состояние клавиш и мыши.
 2. `PlayerController.update` двигает камеру: гравитация, коллизии, прыжок.
-3. `WorldChunks.update` просит `ChunkManager` подгрузить и выгрузить чанки,
-   пересобирает изменённые и обновляет их яркость.
-4. `BlockInteraction.update` пускает луч, ломает и ставит блоки.
-5. `Renderer.render` рисует сцену: теневой проход, затем ASCII или полигоны.
+3. `WorldManager.update` обновляет активный мир: `WorldChunks.update` просит
+   `ChunkManager` подгрузить и выгрузить чанки, пересобирает изменённые.
+4. `BlockInteraction.update` пускает луч, ломает и ставит блоки; правый клик
+   по порталу ставит переход в очередь.
+5. `Window` выполняет отложенный переход: сохраняет позу, выгружает текущий
+   мир, загружает целевой и восстанавливает игрока в нужной точке.
+6. `Renderer.render` рисует сцену: теневой проход, затем ASCII или полигоны.
 
 Каждый шаг знает только о своих соседях: окно не разбирается в чанках, а
 менеджер чанков — в OpenGL.
@@ -116,7 +146,12 @@ src/test/java/monospace/
 | Новый тип блока | `BlockType`: один вызов `builder(...).build()` |
 | Текстура блока | положить PNG в `resources/textures/blocks/` и указать путь в `BlockType` |
 | Новое правило рельефа | `TerrainGenerator.blockAtColumn` или свой `WorldStructure` |
-| Новая настройка | `engine.properties`, поле в `EngineConfig`, чтение через `ConfigReader` |
+| Новый мир с готовым генератором | новый `worlds/<id>.json` и строка в `worlds/index.json` |
+| Новый алгоритм мира | `WorldGenerator` + фабрика и регистрация в `WorldGenerators` |
+| Новая структура/объект | `WorldStructure` + фабрика в `WorldFeatures` |
+| Новый портал | запись `portals` в JSON мира |
+| Сохранение выделенной области | F7, `StructureSelectionTool`, `structures/*.json` |
+| Новая настройка окна | `engine.properties`, поле в `EngineConfig`, чтение через `ConfigReader` |
 | Новый горячий клавиша | `Window.handleKeyAction` |
 | Новый проход рендеринга | `Renderer` (или отдельный класс в `render/`) |
 
@@ -141,7 +176,7 @@ src/test/java/monospace/
            .build();
    ```
 
-3. Пересоберите проект: `.\gradlew.bat run`.
+3. Пересоберите проект: `.\gradlew.bat run` в Windows или `./gradlew run` в Linux/macOS.
 
 Требования к картинке:
 

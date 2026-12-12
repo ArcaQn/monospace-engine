@@ -1,0 +1,40 @@
+{
+  "id": "endless_halls",
+  "name": "Endless Halls",
+  "seed": 44044,
+  "generator": "halls",
+  "generatorParams": {
+    "floorY": 40,
+    "roomSize": 24,
+    "ceilingHeight": 7
+  },
+  "chunk": { "radiusXZ": 2, "radiusY": 1 },
+  "spawn": { "x": 7, "z": 4, "yaw": 0.0, "pitch": 0.0 },
+  "environment": {
+    "skyColor": [0.02, 0.03, 0.03],
+    "fog": {
+      "enabled": true,
+      "color": [0.14, 0.22, 0.20],
+      "start": 12.0,
+      "end": 40.0,
+      "vertical": 10.0
+    },
+    "ambient": [0.12, 0.16, 0.14],
+    "sun": {
+      "direction": [-0.4, -1.0, -0.3],
+      "color": [0.7, 0.9, 0.8],
+      "intensity": 0.6
+    }
+  },
+  "features": [],
+  "portals": [
+    {
+      "id": "back_to_meadow",
+      "x": 4,
+      "z": 4,
+      "targetWorld": "lucid_meadow",
+      "targetPortal": "to_endless_halls",
+      "restoreLastPosition": true
+    }
+  ]
+}

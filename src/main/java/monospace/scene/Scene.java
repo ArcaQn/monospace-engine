@@ -87,14 +87,12 @@ public class Scene {
         }
     }
 
-    // Освобождает ресурсы OpenGL всех объектов (сетки и текстуры).
+    // Освобождает меши объектов. Материалы блоков общие для всех миров,
+    // поэтому ими владеет отдельный реестр, а не сцена.
     public void destroy() {
         forEach(object -> {
             if (object.mesh() != null) {
                 object.mesh().destroy();
-            }
-            if (object.material() != null) {
-                object.material().destroy();
             }
         });
     }

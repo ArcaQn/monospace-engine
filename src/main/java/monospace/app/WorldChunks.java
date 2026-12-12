@@ -1,6 +1,5 @@
 package monospace.app;
 
-import monospace.gfx.BlockMaterials;
 import monospace.gfx.Material;
 import monospace.gfx.Mesh;
 import monospace.gfx.MeshData;
@@ -37,14 +36,16 @@ public final class WorldChunks {
     private final Map<ChunkPos, List<GameObject>> objectsByChunk = new HashMap<>();
     // Возраст проявления каждого чанка: пока чанк не «проявился», он затемнён.
     private final Map<ChunkPos, Float> fadeAges = new HashMap<>();
-    // Материал на тип блока общий для всех чанков.
-    private final Map<BlockType, Material> materials = BlockMaterials.createAll();
+    // Материалы общие для всех чанков и миров: текстуры не дублируются.
+    private final Map<BlockType, Material> materials;
 
     private int lastReportedCount = -1;
 
-    public WorldChunks(ChunkManager manager, Scene scene, float fadeDuration, float fadeFrom) {
+    public WorldChunks(ChunkManager manager, Scene scene, Map<BlockType, Material> materials,
+                       float fadeDuration, float fadeFrom) {
         this.manager = manager;
         this.scene = scene;
+        this.materials = materials;
         this.fadeDuration = fadeDuration;
         this.fadeFrom = fadeFrom;
     }
@@ -138,6 +139,20 @@ public final class WorldChunks {
         if (isNew && fadeDuration > 0.0f) {
             fadeAges.put(chunk.pos(), 0.0f);
         }
+    }
+
+    // Полная выгрузка мира: убирает все чанки из сцены и освобождает их меши.
+    // Правки игрока остаются в ChunkManager и применяются при повторной загрузке.
+    public void unloadAll() {
+        for (List<GameObject> objects : objectsByChunk.values()) {
+            for (GameObject object : objects) {
+                scene.remove(object);
+                object.mesh().destroy();
+            }
+        }
+        objectsByChunk.clear();
+        fadeAges.clear();
+        lastReportedCount = -1;
     }
 
     private void removeChunkObjects(Chunk chunk) {

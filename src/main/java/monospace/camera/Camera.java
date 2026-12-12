@@ -17,8 +17,9 @@ public class Camera {
         FIRST_PERSON  // режим от первого лица
     }
 
-    // Вертикальный угол обзора 60° — привычная «человеческая» перспектива.
-    private static final float FIELD_OF_VIEW = (float) Math.toRadians(60.0);
+    // Вертикальный угол обзора задаётся настройкой camera.fov (в градусах).
+    // 60° — привычная «человеческая» перспектива.
+    public static final float DEFAULT_FOV_DEGREES = 60.0f;
     private static final float NEAR_PLANE = 0.1f;
     private static final float FAR_PLANE = 100.0f;
 
@@ -62,8 +63,17 @@ public class Camera {
     private float pitch = (float) Math.toRadians(20.0);  // наклон над горизонтом
     private float distance = 3.0f;                       // расстояние до центра
     private float aspect = 1.0f;                         // ширина / высота framebuffer
+    // Вертикальный угол обзора в радианах: градусы удобнее в конфиге,
+    // а JOML ожидает радианы.
+    private final float fieldOfView;
 
     public Camera(boolean startFirstPerson) {
+        this(startFirstPerson, DEFAULT_FOV_DEGREES);
+    }
+
+    public Camera(boolean startFirstPerson, float fovDegrees) {
+        this.fieldOfView = (float) Math.toRadians(fovDegrees);
+
         // Сначала считаем позицию как в режиме облёта: камера встаёт на расстоянии
         // distance от центра, а направление взгляда уже смотрит в цель.
         updateViewMatrix();
@@ -148,6 +158,20 @@ public class Camera {
     // Мировая позиция камеры — нужна для расчёта бликов (вектор взгляда).
     public Vector3f position() {
         return position;
+    }
+
+    // Поза нужна системе миров: при уходе из мира она сохраняется,
+    // а при возврате восстанавливается.
+    public PlayerPose pose() {
+        return new PlayerPose(position.x, position.y, position.z, yaw, pitch);
+    }
+
+    public void setPose(PlayerPose pose) {
+        position.set(pose.x(), pose.y(), pose.z());
+        yaw = pose.yaw();
+        pitch = pose.pitch();
+        mode = Mode.FIRST_PERSON;
+        updateViewMatrix();
     }
 
     // Направление взгляда — нужно для трассировки луча при взаимодействии с блоками.
@@ -248,6 +272,6 @@ public class Camera {
     private void updateProjectionMatrix() {
         // perspective: дальние объекты меньше; aspect = ширина/высота не даёт
         // картинке растягиваться при изменении размеров окна.
-        projectionMatrix.identity().perspective(FIELD_OF_VIEW, aspect, NEAR_PLANE, FAR_PLANE);
+        projectionMatrix.identity().perspective(fieldOfView, aspect, NEAR_PLANE, FAR_PLANE);
     }
 }

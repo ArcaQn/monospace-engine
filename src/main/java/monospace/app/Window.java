@@ -1,11 +1,20 @@
 package monospace.app;
 
 import monospace.camera.Camera;
+import monospace.camera.PlayerPose;
 import monospace.config.EngineConfig;
+import monospace.gfx.BlockMaterials;
 import monospace.gfx.BlockTextures;
+import monospace.gfx.Material;
 import monospace.render.Renderer;
 import monospace.scene.Scene;
+import monospace.world.World;
+import monospace.world.WorldCatalog;
+import monospace.world.WorldManager;
+import monospace.world.WorldPortal;
+import monospace.world.block.BlockType;
 
+import org.lwjgl.PointerBuffer;
 import org.lwjgl.Version;
 import org.lwjgl.glfw.GLFWErrorCallback;
 import org.lwjgl.glfw.GLFWVidMode;
@@ -17,6 +26,7 @@ import java.nio.DoubleBuffer;
 import java.nio.IntBuffer;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import static org.lwjgl.glfw.Callbacks.glfwFreeCallbacks;
 import static org.lwjgl.glfw.GLFW.*;
@@ -39,6 +49,8 @@ public class Window {
 
     // Полноэкранный режим и запомненное положение окна, чтобы вернуться назад.
     private boolean fullscreen;
+    // Монитор, на котором открывается полноэкранное окно.
+    private long fullscreenMonitor;
     private int windowedX = 100;
     private int windowedY = 100;
     private int windowedWidth;
@@ -50,14 +62,24 @@ public class Window {
     private Camera camera;
     private Scene scene;
     private Renderer renderer;
+    // Миры: активный загружен, остальные хранят только состояние.
+    private WorldManager worlds;
+    // Материалы блоков общие для всех миров, текстуры не дублируются.
+    private Map<BlockType, Material> sharedMaterials;
     // Чанки мира: подгружаются и выгружаются каждый кадр по позиции камеры.
     private WorldChunks worldChunks;
     // Установка и разрушение блоков.
     private BlockInteraction blockInteraction;
+    // Инструмент выделения структуры по F7.
+    private StructureSelectionTool structureSelection;
     // Движение игрока: гравитация и коллизии.
     private PlayerController player;
 
     private int frameCount;
+    private int autoPortalFrames;
+    private boolean previousLeftClick;
+    private int autoPortalIndex;
+    private boolean worldStarted;
     private int lastFps;
     // Панель по F5 обновляется не каждый кадр: перерисовка текста дороже, чем кадр.
     private float debugRefreshTimer;
@@ -83,6 +105,8 @@ public class Window {
             throw new IllegalStateException("Unable to initialize GLFW");
         }
 
+        selectMonitor();
+
         glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
         glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
         glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
@@ -95,6 +119,16 @@ public class Window {
         }
 
         registerCallbacks();
+
+        // В оконном режиме пытаемся поставить окно на выбранный монитор.
+        // На Wayland позицию окна задаёт композитор, и этот вызов игнорируется.
+        if (!config.fullscreen) {
+            placeWindowOnSelectedMonitor();
+        }
+
+        // На Wayland полноэкранный режим, включённый до показа окна, оставляет
+        // окно невидимым. Поэтому сначала показываем окно, затем растягиваем его.
+        glfwShowWindow(window);
 
         if (config.fullscreen) {
             enterFullscreen();
@@ -111,7 +145,7 @@ public class Window {
         // где именно прошла геометрия, и край неба получается мягким.
         glClearColor(config.clearR, config.clearG, config.clearB, 0.0f);
 
-        camera = new Camera(config.cameraFirstPerson);
+        camera = new Camera(config.cameraFirstPerson, config.cameraFov);
 
         // Берём framebuffer, а не размер окна: при масштабировании DPI они различаются.
         glfwSetFramebufferSizeCallback(window, (win, width, height) -> {
@@ -126,8 +160,6 @@ public class Window {
 
         readInitialFramebufferSize();
 
-        glfwShowWindow(window);
-
         System.out.println("OpenGL: " + glGetString(GL_VERSION));
         System.out.println("Renderer: " + glGetString(GL_RENDERER));
 
@@ -135,19 +167,109 @@ public class Window {
         // движок должен остановиться с понятной ошибкой, а не стартовать.
         BlockTextures.verifyPlaceholder();
 
-        scene = new Scene();
-        worldChunks = DemoScene.build(scene, config);
-        player = new PlayerController(worldChunks.manager());
-        blockInteraction = new BlockInteraction(worldChunks.manager(), scene, config, player);
+        sharedMaterials = BlockMaterials.createAll();
+        player = new PlayerController(null);
+        WorldCatalog catalog = WorldCatalog.load(config);
+        worlds = new WorldManager(config, catalog, sharedMaterials, player,
+                new WorldManager.Listener() {
+                    @Override
+                    public void onWorldChanged(World world, PlayerPose pose) {
+                        // Все системы окна переключаются на ресурсы нового мира.
+                        scene = world.scene();
+                        worldChunks = world.worldChunks();
+                        blockInteraction = world.interaction();
+                        if (structureSelection != null) {
+                            structureSelection.clear();
+                        }
+                        player.setWorld(world.chunks());
+                        // При старте уважаем camera.firstPerson; при переходах
+                        // игрок уже в режиме от первого лица.
+                        if (worldStarted || config.cameraFirstPerson) {
+                            camera.setPose(pose);
+                        }
+                        worldStarted = true;
+                        applyCursorMode();
+                    }
+                });
+        worlds.start();
+        structureSelection = new StructureSelectionTool(config.structureSelectionEnabled);
 
         renderer = new Renderer(config, framebufferWidth, framebufferHeight);
         if (config.debugOverlay) {
             renderer.toggleDebug();
             renderer.setDebugLines(debugLines());
         }
+    }
 
-        // В режиме полёта курсор нужно захватить сразу, иначе мышь не оборачивает вид.
-        applyCursorMode();
+    // Выбирает монитор для полноэкранного режима. Пустая настройка означает
+    // монитор по умолчанию: на Windows/X11 — главный, на Wayland — первый
+    // из списка композитора, потому что понятия «главный» там нет.
+    // Имя монитора (например, DP-5) надёжнее индекса: порядок мониторов
+    // может меняться после переподключения.
+    private void selectMonitor() {
+        PointerBuffer monitors = glfwGetMonitors();
+        if (monitors == null || monitors.limit() == 0) {
+            throw new IllegalStateException("No monitors found");
+        }
+
+        long primary = glfwGetPrimaryMonitor();
+        fullscreenMonitor = primary != NULL ? primary : monitors.get(0);
+
+        System.out.println("Monitors:");
+        for (int i = 0; i < monitors.limit(); i++) {
+            long monitor = monitors.get(i);
+            GLFWVidMode mode = glfwGetVideoMode(monitor);
+            String resolution = mode != null ? mode.width() + "x" + mode.height() : "unknown";
+            System.out.println("  " + i + ": " + glfwGetMonitorName(monitor) + " " + resolution
+                    + (monitor == primary ? " (default)" : ""));
+        }
+
+        if (config.windowMonitor != null) {
+            long selected = findMonitor(monitors, config.windowMonitor);
+            if (selected != NULL) {
+                fullscreenMonitor = selected;
+            } else {
+                System.err.println("Monitor not found: " + config.windowMonitor
+                        + ", using default monitor");
+            }
+        }
+
+        System.out.println("Using monitor: " + glfwGetMonitorName(fullscreenMonitor));
+    }
+
+    // Ищет монитор по имени или по индексу из списка, напечатанного выше.
+    private long findMonitor(PointerBuffer monitors, String selector) {
+        for (int i = 0; i < monitors.limit(); i++) {
+            long monitor = monitors.get(i);
+            if (selector.equals(glfwGetMonitorName(monitor)) || selector.equals(Integer.toString(i))) {
+                return monitor;
+            }
+        }
+        return NULL;
+    }
+
+    // Центрирует оконный режим на выбранном мониторе. Если window.monitor
+    // не задан, оставляем позицию на усмотрение оконного менеджера.
+    private void placeWindowOnSelectedMonitor() {
+        if (config.windowMonitor == null) {
+            return;
+        }
+        // На Wayland приложение не может задать позицию окна: это решает
+        // композитор. Вызов glfwSetWindowPos там вернул бы ошибку.
+        if (glfwGetPlatform() == GLFW_PLATFORM_WAYLAND) {
+            return;
+        }
+        try (MemoryStack stack = stackPush()) {
+            IntBuffer x = stack.mallocInt(1);
+            IntBuffer y = stack.mallocInt(1);
+            IntBuffer width = stack.mallocInt(1);
+            IntBuffer height = stack.mallocInt(1);
+            glfwGetMonitorWorkarea(fullscreenMonitor, x, y, width, height);
+
+            int windowX = x.get(0) + (width.get(0) - windowedWidth) / 2;
+            int windowY = y.get(0) + (height.get(0) - windowedHeight) / 2;
+            glfwSetWindowPos(window, windowX, windowY);
+        }
     }
 
     private void registerCallbacks() {
@@ -212,6 +334,15 @@ public class Window {
             case GLFW_KEY_F4 -> renderer.nextPalette();
             // F6 — гравитация вкл/выкл.
             case GLFW_KEY_F6 -> player.toggleGravity();
+            // F7 — инструмент выделения структуры (если разрешён конфигом).
+            case GLFW_KEY_F7 -> {
+                if (config.structureSelectionEnabled) {
+                    structureSelection.toggle();
+                } else {
+                    System.out.println("Structure selection is disabled "
+                            + "(structure.selectionEnabled=false)");
+                }
+            }
             // F5 — отладочная панель поверх кадра.
             case GLFW_KEY_F5 -> {
                 renderer.toggleDebug();
@@ -254,7 +385,8 @@ public class Window {
 
             update(deltaTime);
             updateDebugOverlay(deltaTime);
-            renderer.render(scene, camera);
+            renderer.render(scene, camera, worlds.active().environment(),
+                    structureSelection.box());
             saveScreenshotIfNeeded();
 
             glfwSwapBuffers(window);
@@ -291,14 +423,51 @@ public class Window {
                 - Math.max(input.pressed(GLFW_KEY_LEFT_SHIFT), input.pressed(GLFW_KEY_RIGHT_SHIFT));
 
         player.update(camera, deltaTime, turn, forward, strafe, vertical);
-        worldChunks.update(camera.position().x, camera.position().y, camera.position().z, deltaTime);
+        worlds.update(camera, deltaTime);
 
         // Блоки трогаем только в режиме от первого лица: в облёте ЛКМ
         // занята вращением камеры.
         boolean firstPerson = camera.mode() == Camera.Mode.FIRST_PERSON;
-        blockInteraction.update(camera, deltaTime,
-                firstPerson && input.mouseDown(GLFW_MOUSE_BUTTON_LEFT),
-                firstPerson && input.mouseDown(GLFW_MOUSE_BUTTON_RIGHT));
+        boolean rawLeftDown = input.mouseDown(GLFW_MOUSE_BUTTON_LEFT);
+        boolean leftPressed = rawLeftDown && !previousLeftClick;
+        previousLeftClick = rawLeftDown;
+        boolean leftDown = firstPerson && rawLeftDown;
+
+        if (structureSelection.active()) {
+            // В режиме выделения ЛКМ не ломает блоки, а задаёт углы.
+            if (leftPressed && firstPerson) {
+                structureSelection.onClick(camera, worldChunks.manager(),
+                        config.interactionReach);
+            }
+            blockInteraction.update(camera, deltaTime, false, false);
+        } else {
+            blockInteraction.update(camera, deltaTime, leftDown,
+                    firstPerson && input.mouseDown(GLFW_MOUSE_BUTTON_RIGHT));
+        }
+
+        // Переход выполняем после обработки блоков: выгружать мир из середины
+        // BlockInteraction небезопасно.
+        WorldPortal portal = blockInteraction.takePendingPortal();
+        if (portal != null) {
+            worlds.usePortal(portal, camera.pose());
+        }
+
+        // Отладочный автопереход: позволяет проверить цепочку миров в smoke-тесте.
+        // Несколько id можно перечислить через запятую.
+        if (config.autoPortal != null) {
+            String[] ids = config.autoPortal.split("\\s*,\\s*");
+            autoPortalFrames++;
+            if (autoPortalIndex < ids.length
+                    && autoPortalFrames >= config.autoPortalFrame * (autoPortalIndex + 1)) {
+                String portalId = ids[autoPortalIndex++];
+                WorldPortal automatic = worlds.active().portal(portalId);
+                if (automatic != null) {
+                    worlds.usePortal(automatic, camera.pose());
+                } else {
+                    System.err.println("Auto portal not found: " + portalId);
+                }
+            }
+        }
     }
 
     private void updateWindowTitle(int fpsFrames, double fpsTimer) {
@@ -323,6 +492,8 @@ public class Window {
         return List.of(
                 "Monospace debug (F5)",
                 "fps: " + lastFps,
+                "world: " + worlds.active().config().name()
+                        + " (" + worlds.active().config().id() + ")",
                 "camera: x=" + format(camera.position().x)
                         + " y=" + format(camera.position().y)
                         + " z=" + format(camera.position().z),
@@ -338,7 +509,10 @@ public class Window {
                 "fog: start=" + format(config.fogStart)
                         + " end=" + format(config.fogEnd)
                         + " vertical=" + format(config.fogVertical),
-                "gravity: " + player.gravityEnabled());
+                "gravity: " + player.gravityEnabled(),
+                "structure select: " + (structureSelection.enabled()
+                        ? (structureSelection.active() ? "on" : "off")
+                        : "disabled"));
     }
 
     private static String format(float value) {
@@ -376,13 +550,13 @@ public class Window {
     }
 
     private void enterFullscreen() {
-        GLFWVidMode videoMode = glfwGetVideoMode(glfwGetPrimaryMonitor());
+        GLFWVidMode videoMode = glfwGetVideoMode(fullscreenMonitor);
         if (videoMode == null) {
             System.err.println("Cannot get video mode, staying windowed");
             fullscreen = false;
             return;
         }
-        glfwSetWindowMonitor(window, glfwGetPrimaryMonitor(), 0, 0,
+        glfwSetWindowMonitor(window, fullscreenMonitor, 0, 0,
                 videoMode.width(), videoMode.height(), GLFW_DONT_CARE);
         fullscreen = true;
     }
@@ -412,8 +586,11 @@ public class Window {
 
     private void cleanup() {
         // Ресурсы OpenGL освобождаем, пока контекст ещё жив.
-        scene.destroy();
+        worlds.dispose();
         renderer.destroy();
+        for (Material material : sharedMaterials.values()) {
+            material.destroy();
+        }
 
         glfwFreeCallbacks(window);
         glfwDestroyWindow(window);

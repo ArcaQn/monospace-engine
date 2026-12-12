@@ -2,14 +2,15 @@ package monospace.app;
 
 import monospace.camera.Camera;
 import monospace.config.EngineConfig;
-import monospace.gfx.BlockMaterials;
 import monospace.gfx.Material;
 import monospace.gfx.Mesh;
 import monospace.gfx.MeshData;
 import monospace.scene.GameObject;
 import monospace.scene.Scene;
+import monospace.world.WorldPortal;
 import monospace.world.block.BlockType;
 import monospace.world.block.BlockHit;
+import monospace.world.block.BlockPos;
 import monospace.world.block.BlockRaycaster;
 import monospace.world.chunk.ChunkManager;
 
@@ -41,21 +42,35 @@ public final class BlockInteraction {
     private final PlayerController player;
 
     // Материал на тип блока общий: цвет и текстура берутся из описания блока.
-    private final Map<BlockType, Material> materials = BlockMaterials.createAll();
+    private final Map<BlockType, Material> materials;
+    private final Map<BlockPos, WorldPortal> portals;
     private final List<Effect> effects = new ArrayList<>();
 
     private BlockHit target;
+    private WorldPortal pendingPortal;
     private float breakProgress;
     private boolean previousPlaceHeld;
     // Блок, на котором сейчас копится прогресс разрушения.
     private BlockHit breakingBlock;
 
     public BlockInteraction(ChunkManager manager, Scene scene, EngineConfig config,
-                            PlayerController player) {
+                            PlayerController player, Map<BlockType, Material> materials,
+                            Map<BlockPos, WorldPortal> portals) {
         this.manager = manager;
         this.scene = scene;
         this.config = config;
         this.player = player;
+        this.materials = materials;
+        this.portals = portals;
+    }
+
+    // Портал, с которым игрок взаимодействовал в этом кадре. Окно забирает
+    // его после update и только тогда переключает мир: выгружать мир прямо
+    // из середины обработки блоков было бы небезопасно.
+    public WorldPortal takePendingPortal() {
+        WorldPortal portal = pendingPortal;
+        pendingPortal = null;
+        return portal;
     }
 
     // Блок, на который сейчас смотрит камера (может быть null).
@@ -79,6 +94,13 @@ public final class BlockInteraction {
 
     private void updateBreaking(float deltaTime, boolean held) {
         if (!held || target == null) {
+            breakProgress = 0.0f;
+            breakingBlock = null;
+            return;
+        }
+
+        // Портал не разрушается.
+        if (isPortal(target)) {
             breakProgress = 0.0f;
             breakingBlock = null;
             return;
@@ -116,6 +138,13 @@ public final class BlockInteraction {
             return;
         }
 
+        // Правая кнопка на портале — переход, а не установка блока рядом.
+        WorldPortal portal = portalAt(target);
+        if (portal != null) {
+            pendingPortal = portal;
+            return;
+        }
+
         int x = target.neighbourX();
         int y = target.neighbourY();
         int z = target.neighbourZ();
@@ -131,6 +160,27 @@ public final class BlockInteraction {
         if (manager.setBlock(x, y, z, type)) {
             spawnEffect(x, y, z, type, true);
         }
+    }
+
+    private boolean isPortal(BlockHit hit) {
+        return portalAt(hit) != null;
+    }
+
+    private WorldPortal portalAt(BlockHit hit) {
+        return hit == null ? null : portals.get(new BlockPos(hit.x(), hit.y(), hit.z()));
+    }
+
+    // Убирает незавершённые анимации при выгрузке мира.
+    public void clearEffects() {
+        for (Effect effect : effects) {
+            scene.remove(effect.object);
+            effect.object.mesh().destroy();
+        }
+        effects.clear();
+        target = null;
+        breakingBlock = null;
+        breakProgress = 0.0f;
+        pendingPortal = null;
     }
 
     private void spawnEffect(int x, int y, int z, BlockType type, boolean placing) {

@@ -5,6 +5,20 @@ plugins {
 
 application {
     mainClass = 'monospace.Main'
+    // LWJGL загружает нативные библиотеки через System.load. Начиная с Java 24
+    // JVM считает это «ограниченным» действием и без явного разрешения печатает
+    // предупреждение. Флаг разрешает native access только классам classpath.
+    applicationDefaultJvmArgs = ["--enable-native-access=ALL-UNNAMED"]
+}
+
+// Проект использует compact main-метод (void main() без String[] args),
+// который стал стандартным только в Java 25. Toolchain заставляет Gradle
+// собирать и запускать приложение на JDK 25 независимо от версии JDK,
+// которой запущен сам Gradle.
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
 }
 
 group = 'io.github.arcaqn'
@@ -12,7 +26,28 @@ version = '1.0-SNAPSHOT'
 
 project.ext.lwjglVersion = "3.4.3"
 project.ext.jomlVersion = "1.10.9"
-project.ext.lwjglNatives = "natives-windows"
+
+// LWJGL поставляет нативные библиотеки (GLFW, OpenGL, STB, Assimp)
+// отдельными артефактами. Их классификатор зависит от ОС и архитектуры,
+// поэтому вычисляем его при конфигурации сборки, а не фиксируем под Windows.
+// Список классификаторов: https://www.lwjgl.org/guide
+def osName = System.getProperty("os.name").toLowerCase(Locale.ROOT)
+def osArch = System.getProperty("os.arch").toLowerCase(Locale.ROOT)
+if (osName.contains("win")) {
+    project.ext.lwjglNatives = "natives-windows"
+} else if (osName.contains("mac")) {
+    project.ext.lwjglNatives = osArch.contains("aarch64") ? "natives-macos-arm64" : "natives-macos"
+} else if (osName.contains("linux")) {
+    project.ext.lwjglNatives = osArch.contains("aarch64") ? "natives-linux-arm64" : "natives-linux"
+} else {
+    throw new GradleException("Unsupported OS for LWJGL natives: " + System.getProperty("os.name"))
+}
+
+// На macOS GLFW должен работать в главном потоке. Флаг JVM учитывается
+// только там, поэтому добавляем его условно и не мешаем Windows и Linux.
+if (osName.contains("mac")) {
+    application.applicationDefaultJvmArgs += "-XstartOnFirstThread"
+}
 
 repositories {
     mavenCentral()
@@ -36,9 +71,22 @@ dependencies {
     implementation "org.lwjgl:lwjgl-stb::$lwjglNatives"
     implementation "org.lwjgl:lwjgl-assimp::$lwjglNatives"
     implementation "org.joml:joml:${jomlVersion}"
+    implementation 'com.google.code.gson:gson:2.15.0'
 
 }
 
 test {
     useJUnitPlatform()
+}
+
+// Свойства, переданные Gradle через -D, по умолчанию остаются в JVM самого
+// Gradle и не попадают в приложение. Пробрасываем только настройки движка,
+// чтобы работали документированные запуски вроде:
+// ./gradlew run -Dmonospace.debug.smokeTest=true
+tasks.named("run") {
+    System.getProperties().each { key, value ->
+        if (key.toString().startsWith("monospace.")) {
+            systemProperty key.toString(), value.toString()
+        }
+    }
 }

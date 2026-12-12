@@ -6,9 +6,11 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
+import java.awt.GraphicsEnvironment;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.util.Locale;
 
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
@@ -52,27 +54,61 @@ public class GlyphAtlas {
     }
 
     // Пытается загрузить JetBrains Mono (путь можно переопределить -Dmonospace.font=...),
-    // иначе откатывается на системный Monospaced.
+    // иначе ищет установленный шрифт по имени и откатывается на системный Monospaced.
     private Font loadFont(float size) {
-        String customPath = fontPath;
-        String localAppData = System.getenv("LOCALAPPDATA");
-        String[] candidates = customPath != null
-                ? new String[] {customPath}
-                : new String[] {
-                        (localAppData != null ? localAppData : "") + "\\Microsoft\\Windows\\Fonts\\JetBrainsMono-Regular.ttf",
-                        "C:\\Windows\\Fonts\\JetBrainsMono-Regular.ttf"
-                };
-        for (String path : candidates) {
-            File file = new File(path);
-            if (file.isFile()) {
-                try {
-                    return Font.createFont(Font.TRUETYPE_FONT, file).deriveFont(Font.PLAIN, size);
-                } catch (Exception e) {
-                    // пробуем следующий кандидат
+        if (fontPath != null) {
+            Font custom = loadFontFile(fontPath, size);
+            if (custom != null) {
+                return custom;
+            }
+        } else {
+            // Запасной вариант для Windows: шрифт мог быть установлен только
+            // для текущего пользователя и не попасть в общий каталог Fonts.
+            String localAppData = System.getenv("LOCALAPPDATA");
+            String[] candidates = {
+                    (localAppData != null ? localAppData : "") + "\\Microsoft\\Windows\\Fonts\\JetBrainsMono-Regular.ttf",
+                    "C:\\Windows\\Fonts\\JetBrainsMono-Regular.ttf"
+            };
+            for (String path : candidates) {
+                Font font = loadFontFile(path, size);
+                if (font != null) {
+                    return font;
                 }
             }
         }
+
+        Font installed = findInstalledJetBrainsMono(size);
+        if (installed != null) {
+            return installed;
+        }
         return new Font(Font.MONOSPACED, Font.PLAIN, (int) size);
+    }
+
+    // AWT находит установленные шрифты через системный каталог (fontconfig
+    // в Linux, реестр в Windows), поэтому отдельные пути для каждой ОС не нужны.
+    private Font findInstalledJetBrainsMono(float size) {
+        for (String family : GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()) {
+            // Сравниваем без пробелов: шрифт может называться
+            // «JetBrains Mono» или «JetBrainsMono Nerd Font».
+            String normalized = family.toLowerCase(Locale.ROOT).replace(" ", "");
+            if (normalized.contains("jetbrainsmono")) {
+                return new Font(family, Font.PLAIN, (int) size);
+            }
+        }
+        return null;
+    }
+
+    private Font loadFontFile(String path, float size) {
+        File file = new File(path);
+        if (!file.isFile()) {
+            return null;
+        }
+        try {
+            return Font.createFont(Font.TRUETYPE_FONT, file).deriveFont(Font.PLAIN, size);
+        } catch (Exception e) {
+            // Битый или неподдерживаемый файл — пробуем следующий вариант.
+            return null;
+        }
     }
 
     // Рисует символ по его реальному контуру, а не по метрикам шрифта.

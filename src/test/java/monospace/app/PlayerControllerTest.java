@@ -25,7 +25,7 @@ class PlayerControllerTest {
     private static final float EYE_HEIGHT = 1.62f;
 
     private static ChunkManager world() {
-        TerrainGenerator generator = new TerrainGenerator(1337L, 2.5f, 0.06f, -4.0f, List.of());
+        TerrainGenerator generator = new TerrainGenerator(1337L, 2.5f, 0.06f, -4.0f);
         ChunkManager manager = new ChunkManager(generator, SIZE_XZ, SIZE_Y, 1, 1);
         manager.update(0, 0, 0);
         return manager;

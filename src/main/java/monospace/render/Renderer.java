@@ -9,6 +9,8 @@ import monospace.scene.DirectionalLight;
 import monospace.scene.GameObject;
 import monospace.scene.Light;
 import monospace.scene.Scene;
+import monospace.world.SelectionBox;
+import monospace.world.WorldEnvironment;
 
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -38,6 +40,7 @@ public class Renderer {
     private final Framebuffer framebuffer;
     private final GlyphAtlas glyphAtlas;
     private final ShadowMap shadowMap;
+    private final SelectionOutline selectionOutline;
     private final int fullscreenVao;
 
     // Список видимых объектов собирается один раз за кадр и переиспользуется
@@ -75,6 +78,7 @@ public class Renderer {
         framebuffer = new Framebuffer(width, height);
         glyphAtlas = new GlyphAtlas(config.fontPath, config.atlasDumpPath);
         shadowMap = new ShadowMap(config.shadowMapSize);
+        selectionOutline = new SelectionOutline();
         fullscreenVao = GL30.glGenVertexArrays();
     }
 
@@ -139,7 +143,11 @@ public class Renderer {
 
     // --- Кадр ---
 
-    public void render(Scene scene, Camera camera) {
+    public void render(Scene scene, Camera camera, WorldEnvironment environment,
+                       SelectionBox selection) {
+        // Небо задаётся миром: Classic и Dream выглядят по-разному.
+        GL11.glClearColor(environment.clearR(), environment.clearG(),
+                environment.clearB(), 0.0f);
         collectVisibleObjects(scene);
 
         // Теневой проход рисует в 2048x2048, поэтому вьюпорт после него надо вернуть.
@@ -152,10 +160,14 @@ public class Renderer {
 
         if (asciiMode) {
             renderSceneToFramebuffer(scene, camera);
-            renderAsciiPass(framebuffer.colorTexture(), camera);
+            renderAsciiPass(framebuffer.colorTexture(), camera, environment);
         } else {
             renderPolygon(scene, camera);
         }
+
+        // Контур выделения рисуется поверх готового кадра и не зависит от того,
+        // включён ASCII-режим или полигональный.
+        selectionOutline.render(camera, selection);
 
         if (debugVisible && debugText.texture() != null) {
             drawDebugOverlay();
@@ -275,7 +287,7 @@ public class Renderer {
     }
 
     // ASCII-проход: читает текстуру сцены и атлас символов, рисует один треугольник.
-    private void renderAsciiPass(int sceneTexture, Camera camera) {
+    private void renderAsciiPass(int sceneTexture, Camera camera, WorldEnvironment environment) {
         GL11.glViewport(0, 0, width, height);
         GL11.glDisable(GL11.GL_DEPTH_TEST);
         GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
@@ -301,7 +313,8 @@ public class Renderer {
         asciiShader.setFloat("uGlyphGain", config.glyphGain * smallCellBoost);
         asciiShader.setInt("uBackgroundEnabled", config.asciiBackground ? 1 : 0);
         // Небо — цвет очистки кадра: в ASCII-режиме он же заливает пустые ячейки.
-        asciiShader.setVector3f("uSkyColor", new Vector3f(config.clearR, config.clearG, config.clearB));
+        asciiShader.setVector3f("uSkyColor", new Vector3f(environment.clearR(),
+                environment.clearG(), environment.clearB()));
         asciiShader.setFloat("uBackgroundDark", config.backgroundDarkness);
         asciiShader.setFloat("uExposure", config.asciiExposure * smallCellBoost);
 
@@ -316,11 +329,11 @@ public class Renderer {
         asciiShader.setFloat("uFadeIntensity", config.fadeIntensity);
 
         // Туман: белая дымка по расстоянию и у границ вертикальной секции.
-        asciiShader.setInt("uFogEnabled", config.fogEnabled ? 1 : 0);
-        asciiShader.setVector3f("uFogColor", new Vector3f(config.fogR, config.fogG, config.fogB));
-        asciiShader.setFloat("uFogStart", config.fogStart);
-        asciiShader.setFloat("uFogEnd", config.fogEnd);
-        asciiShader.setFloat("uFogVertical", config.fogVertical);
+        asciiShader.setInt("uFogEnabled", environment.fogEnabled() ? 1 : 0);
+        asciiShader.setVector3f("uFogColor", new Vector3f(environment.fog().r(), environment.fog().g(), environment.fog().b()));
+        asciiShader.setFloat("uFogStart", environment.fog().start());
+        asciiShader.setFloat("uFogEnd", environment.fog().end());
+        asciiShader.setFloat("uFogVertical", environment.fog().vertical());
         asciiShader.setFloat("uCameraY", camera.position().y);
 
         // Обратная матрица вида-проекции: по глубине ячейки получаем мировую точку,
@@ -332,12 +345,12 @@ public class Renderer {
 
         // Границы загруженной вертикали: у них включается туман, чтобы обрез
         // подгруженных секций не был виден при подъёме или спуске камеры.
-        float sectionHeight = config.chunkSectionHeight;
+        float sectionHeight = environment.sectionHeight();
         float cameraChunkY = (float) Math.floor(camera.position().y / sectionHeight);
         asciiShader.setFloat("uSectionTop",
-                (cameraChunkY + config.chunkLoadRadiusY + 1.0f) * sectionHeight);
+                (cameraChunkY + environment.loadRadiusY() + 1.0f) * sectionHeight);
         asciiShader.setFloat("uSectionBottom",
-                (cameraChunkY - config.chunkLoadRadiusY) * sectionHeight);
+                (cameraChunkY - environment.loadRadiusY()) * sectionHeight);
 
         GL30.glBindVertexArray(fullscreenVao);
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
@@ -356,6 +369,7 @@ public class Renderer {
             debugText.texture().destroy();
         }
         shadowMap.cleanup();
+        selectionOutline.destroy();
         GL30.glDeleteVertexArrays(fullscreenVao);
     }
 }

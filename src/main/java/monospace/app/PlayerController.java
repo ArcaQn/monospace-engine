@@ -1,7 +1,7 @@
 package monospace.app;
 
 import monospace.camera.Camera;
-import monospace.world.chunk.ChunkManager;
+import monospace.world.block.BlockAccess;
 
 import org.joml.Vector3f;
 
@@ -18,7 +18,7 @@ import org.joml.Vector3f;
 public final class PlayerController {
 
     // Размеры тела игрока в блоках.
-    private static final float EYE_HEIGHT = 1.62f;
+    public static final float EYE_HEIGHT = 1.62f;
     private static final float BODY_HEIGHT = 1.8f;
     private static final float HALF_WIDTH = 0.3f;
 
@@ -33,7 +33,7 @@ public final class PlayerController {
     // Дробление шага при перемещении: за один подшаг игрок не должен перескочить блок.
     private static final float MAX_SUBSTEP = 0.4f;
 
-    private final ChunkManager world;
+    private BlockAccess world;
 
     private boolean gravityEnabled = true;
     private float velocityY;
@@ -41,8 +41,23 @@ public final class PlayerController {
     // Сколько времени прошло с тех пор, как под ногами пропала опора.
     private float timeSinceGrounded;
 
-    public PlayerController(ChunkManager world) {
+    public PlayerController(BlockAccess world) {
         this.world = world;
+    }
+
+    // При переходе между мирами игрок остаётся тем же, но коллизии
+    // начинают считаться по блокам другого мира.
+    public void setWorld(BlockAccess world) {
+        this.world = world;
+        resetMotion();
+    }
+
+    // Сбрасывает накопленную скорость, чтобы после телепорта игрок не «долетел»
+    // по инерции из предыдущего мира.
+    public void resetMotion() {
+        velocityY = 0.0f;
+        previousJumpHeld = false;
+        timeSinceGrounded = COYOTE_TIME + 1.0f;
     }
 
     public boolean gravityEnabled() {

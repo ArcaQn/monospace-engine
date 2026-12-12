@@ -71,6 +71,40 @@ public final class BlockType {
             .emissive(0.25f, 0.8f, 0.95f, 0.8f)
             .build();
 
+    public static final BlockType WOOD = builder("wood", 7)
+            .color(0.42f, 0.27f, 0.13f)
+            .texture("textures/blocks/wood.png")
+            .lighting(0.03f, 0.03f, 0.03f, 4.0f)
+            .build();
+
+    public static final BlockType LEAVES = builder("leaves", 8)
+            .color(0.20f, 0.55f, 0.22f)
+            .texture("textures/blocks/leaves.png")
+            .lighting(0.02f, 0.04f, 0.02f, 2.0f)
+            .build();
+
+    // Портал: сплошной блок, с которым игрок взаимодействует правой кнопкой.
+    public static final BlockType PORTAL = builder("portal", 9)
+            .color(0.45f, 0.25f, 0.95f)
+            .texture("textures/blocks/portal.png")
+            .lighting(0.8f, 0.5f, 1.0f, 64.0f)
+            .emissive(0.55f, 0.25f, 1.0f, 1.2f)
+            .build();
+
+    // Материалы лиминального мира Dream.
+    public static final BlockType DREAM_STONE = builder("dream_stone", 10)
+            .color(0.25f, 0.22f, 0.34f)
+            .texture("textures/blocks/dream_stone.png")
+            .lighting(0.15f, 0.12f, 0.25f, 24.0f)
+            .build();
+
+    public static final BlockType DREAM_CRYSTAL = builder("dream_crystal", 11)
+            .color(0.45f, 0.85f, 1.0f)
+            .texture("textures/blocks/dream_crystal.png")
+            .lighting(0.7f, 0.8f, 1.0f, 96.0f)
+            .emissive(0.20f, 0.55f, 0.9f, 0.9f)
+            .build();
+
     private final int id;
     private final String name;
     private final boolean solid;

@@ -2,7 +2,8 @@ package monospace.world.chunk;
 
 import monospace.world.block.BlockAccess;
 import monospace.world.block.BlockPos;
-import monospace.world.generation.TerrainGenerator;
+import monospace.world.generation.WorldGenerator;
+import monospace.world.generation.WorldStructure;
 import monospace.world.block.BlockType;
 
 import java.util.ArrayDeque;
@@ -31,7 +32,8 @@ public final class ChunkManager implements BlockAccess {
     private final int sizeY;
     private final int radiusXZ;
     private final int radiusY;
-    private final TerrainGenerator generator;
+    private final WorldGenerator generator;
+    private final List<WorldStructure> features;
 
     private final Map<ChunkPos, Chunk> chunks = new HashMap<>();
     // Очереди событий: что загрузилось и что выгрузилось с прошлого кадра.
@@ -45,8 +47,14 @@ public final class ChunkManager implements BlockAccess {
 
     private ChunkPos center;
 
-    public ChunkManager(TerrainGenerator generator, int sizeXZ, int sizeY, int radiusXZ, int radiusY) {
+    public ChunkManager(WorldGenerator generator, int sizeXZ, int sizeY, int radiusXZ, int radiusY) {
+        this(generator, List.of(), sizeXZ, sizeY, radiusXZ, radiusY);
+    }
+
+    public ChunkManager(WorldGenerator generator, List<WorldStructure> features,
+                        int sizeXZ, int sizeY, int radiusXZ, int radiusY) {
         this.generator = generator;
+        this.features = List.copyOf(features);
         this.sizeXZ = sizeXZ;
         this.sizeY = sizeY;
         this.radiusXZ = radiusXZ;
@@ -96,6 +104,11 @@ public final class ChunkManager implements BlockAccess {
                     }
                     Chunk chunk = new Chunk(pos, sizeXZ, sizeY);
                     generator.generate(chunk);
+                    // Объекты и структуры применяются после рельефа и до правок
+                    // игрока: игрок всегда может перекрыть сгенерированное.
+                    for (WorldStructure feature : features) {
+                        feature.generate(chunk, this);
+                    }
                     // Возвращаем изменения игрока: иначе постройки исчезали бы
                     // после выгрузки и повторной загрузки чанка.
                     applyEdits(chunk);
@@ -141,8 +154,24 @@ public final class ChunkManager implements BlockAccess {
         return result;
     }
 
-    public TerrainGenerator generator() {
+    // Правки игрока по чанкам. Нужны для будущего сохранения мира;
+    // читать их следует только для сериализации.
+    public Map<ChunkPos, Map<BlockPos, BlockType>> edits() {
+        return edits;
+    }
+
+    public WorldGenerator generator() {
         return generator;
+    }
+
+    // Выгружает все чанки, но сохраняет правки игрока. Нужно при переходе
+    // в другой мир: состояние мира остаётся, а память и меши освобождаются.
+    public void clearLoaded() {
+        chunks.clear();
+        loaded.clear();
+        unloaded.clear();
+        dirty.clear();
+        center = null;
     }
 
     public Chunk chunkAt(ChunkPos pos) {

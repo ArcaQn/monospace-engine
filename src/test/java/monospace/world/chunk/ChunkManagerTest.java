@@ -4,6 +4,7 @@ import monospace.world.block.BlockHit;
 import monospace.world.block.BlockRaycaster;
 import monospace.world.block.BlockType;
 import monospace.world.generation.TerrainGenerator;
+import monospace.world.generation.WorldGenerator;
 import monospace.world.generation.WorldStructure;
 
 import org.junit.jupiter.api.Test;
@@ -28,8 +29,8 @@ class ChunkManagerTest {
     private static final int SIZE_Y = 256;
 
     private static ChunkManager manager(long seed, int radiusXZ, int radiusY, List<WorldStructure> structures) {
-        TerrainGenerator generator = new TerrainGenerator(seed, 4.0f, 0.06f, -3.5f, structures);
-        return new ChunkManager(generator, SIZE_XZ, SIZE_Y, radiusXZ, radiusY);
+        TerrainGenerator generator = new TerrainGenerator(seed, 4.0f, 0.06f, -3.5f);
+        return new ChunkManager(generator, structures, SIZE_XZ, SIZE_Y, radiusXZ, radiusY);
     }
 
     @Test
@@ -95,7 +96,7 @@ class ChunkManagerTest {
         ChunkManager manager = manager(1337L, 1, 1, List.of());
         manager.update(0, 0, 0);
 
-        TerrainGenerator generator = manager.generator();
+        WorldGenerator generator = manager.generator();
         // Граница чанков проходит между x = 15 и x = 16.
         for (int y = -10; y <= 10; y++) {
             for (int z = -4; z <= 4; z++) {
@@ -107,9 +108,9 @@ class ChunkManagerTest {
 
     @Test
     void generatorIsDeterministic() {
-        TerrainGenerator first = new TerrainGenerator(42L, 4.0f, 0.06f, -3.5f, List.of());
-        TerrainGenerator second = new TerrainGenerator(42L, 4.0f, 0.06f, -3.5f, List.of());
-        TerrainGenerator other = new TerrainGenerator(43L, 4.0f, 0.06f, -3.5f, List.of());
+        TerrainGenerator first = new TerrainGenerator(42L, 4.0f, 0.06f, -3.5f);
+        TerrainGenerator second = new TerrainGenerator(42L, 4.0f, 0.06f, -3.5f);
+        TerrainGenerator other = new TerrainGenerator(43L, 4.0f, 0.06f, -3.5f);
 
         boolean differsFromOtherSeed = false;
         for (int x = -30; x <= 30; x++) {
