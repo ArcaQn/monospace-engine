@@ -78,6 +78,7 @@ public class Window {
     private int frameCount;
     private int autoPortalFrames;
     private boolean previousLeftClick;
+    private boolean previousRightClick;
     private int autoPortalIndex;
     private boolean worldStarted;
     private int lastFps;
@@ -433,16 +434,24 @@ public class Window {
         previousLeftClick = rawLeftDown;
         boolean leftDown = firstPerson && rawLeftDown;
 
+        boolean rawRightDown = input.mouseDown(GLFW_MOUSE_BUTTON_RIGHT);
+        boolean rightPressed = rawRightDown && !previousRightClick;
+        previousRightClick = rawRightDown;
+
         if (structureSelection.active()) {
-            // В режиме выделения ЛКМ не ломает блоки, а задаёт углы.
-            if (leftPressed && firstPerson) {
+            // ЛКМ задаёт угол по самому блоку, ПКМ — по соседней клетке,
+            // то есть без кликнутого блока.
+            if (firstPerson && leftPressed) {
                 structureSelection.onClick(camera, worldChunks.manager(),
-                        config.interactionReach);
+                        config.interactionReach, false);
+            } else if (firstPerson && rightPressed) {
+                structureSelection.onClick(camera, worldChunks.manager(),
+                        config.interactionReach, true);
             }
             blockInteraction.update(camera, deltaTime, false, false);
         } else {
             blockInteraction.update(camera, deltaTime, leftDown,
-                    firstPerson && input.mouseDown(GLFW_MOUSE_BUTTON_RIGHT));
+                    firstPerson && rawRightDown);
         }
 
         // Переход выполняем после обработки блоков: выгружать мир из середины

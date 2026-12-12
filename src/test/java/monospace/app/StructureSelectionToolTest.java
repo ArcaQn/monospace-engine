@@ -33,16 +33,36 @@ class StructureSelectionToolTest {
     };
 
     @Test
+    void rightClickUsesAdjacentCellWithoutClickedBlock(@TempDir Path tempDir) throws IOException {
+        StructureSelectionTool tool = new StructureSelectionTool(true, tempDir);
+        tool.toggle();
+
+        Camera camera = new Camera(true, 60.0f);
+        camera.setPose(new PlayerPose(0.5f, 0.5f, 3.5f, 0.0f, 0.0f));
+        assertTrue(tool.onClick(camera, WORLD, 8.0f, false));
+
+        camera.setPose(new PlayerPose(1.5f, 0.5f, 3.5f, 0.0f, 0.0f));
+        assertTrue(tool.onClick(camera, WORLD, 8.0f, true));
+
+        Path file = Files.list(tempDir).findFirst().orElseThrow();
+        JsonObject json = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+        // Первый угол (0,0,0), второй — соседний блок перед гранью: (1,0,1).
+        assertEquals(2, json.getAsJsonArray("size").get(0).getAsInt());
+        assertEquals(1, json.getAsJsonArray("size").get(1).getAsInt());
+        assertEquals(2, json.getAsJsonArray("size").get(2).getAsInt());
+    }
+
+    @Test
     void twoClicksCreateJsonRelativeToFirstCorner(@TempDir Path tempDir) throws IOException {
         StructureSelectionTool tool = new StructureSelectionTool(true, tempDir);
         tool.toggle();
 
         Camera camera = new Camera(true, 60.0f);
         camera.setPose(new PlayerPose(0.5f, 0.5f, 3.5f, 0.0f, 0.0f));
-        assertTrue(tool.onClick(camera, WORLD, 8.0f));
+        assertTrue(tool.onClick(camera, WORLD, 8.0f, false));
 
         camera.setPose(new PlayerPose(1.5f, 0.5f, 3.5f, 0.0f, 0.0f));
-        assertTrue(tool.onClick(camera, WORLD, 8.0f));
+        assertTrue(tool.onClick(camera, WORLD, 8.0f, false));
 
         List<Path> files;
         try (var stream = Files.list(tempDir)) {

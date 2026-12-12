@@ -21,6 +21,8 @@ import java.nio.file.Path;
  *
  * F7 включает и выключает режим. Первый клик задаёт первый угол, второй —
  * противоположный; после второго выделение сохраняется в structures/*.json.
+ * ЛКМ берёт сам блок под прицелом, ПКМ — соседнюю клетку со стороны грани,
+ * поэтому кликнутый блок в область не попадает.
  * Пока инструмент активен, обычное разрушение и установка блоков отключены.
  */
 public final class StructureSelectionTool {
@@ -85,7 +87,8 @@ public final class StructureSelectionTool {
      * Обрабатывает клик ЛКМ по блоку. Возвращает true, если клик был использован
      * инструментом и не должен передаваться в BlockInteraction.
      */
-    public boolean onClick(Camera camera, BlockAccess access, float reach) {
+    public boolean onClick(Camera camera, BlockAccess access, float reach,
+                           boolean outsideClickedBlock) {
         if (!active) {
             return false;
         }
@@ -97,7 +100,9 @@ public final class StructureSelectionTool {
             return true;
         }
 
-        BlockPos pos = new BlockPos(hit.x(), hit.y(), hit.z());
+        BlockPos pos = outsideClickedBlock
+                ? new BlockPos(hit.neighbourX(), hit.neighbourY(), hit.neighbourZ())
+                : new BlockPos(hit.x(), hit.y(), hit.z());
         if (first == null || second != null) {
             // Новое выделение.
             first = pos;
