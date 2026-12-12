@@ -24,6 +24,15 @@ public final class StructureJson {
 
     public static JsonObject toJson(BlockAccess access, BlockPos first, BlockPos second,
                                     String name) {
+        return toJson(access, first, second, name, false, false);
+    }
+
+    /**
+     * @param firstAir  первый угол не записывать, даже если в мире там блок
+     * @param secondAir второй угол не записывать, даже если в мире там блок
+     */
+    public static JsonObject toJson(BlockAccess access, BlockPos first, BlockPos second,
+                                    String name, boolean firstAir, boolean secondAir) {
         SelectionBox box = SelectionBox.of(first, second);
 
         JsonObject root = new JsonObject();
@@ -43,6 +52,11 @@ public final class StructureJson {
         for (int y = box.minY(); y <= box.maxY(); y++) {
             for (int z = box.minZ(); z <= box.maxZ(); z++) {
                 for (int x = box.minX(); x <= box.maxX(); x++) {
+                    if ((firstAir && x == first.x() && y == first.y() && z == first.z())
+                            || (secondAir && x == second.x() && y == second.y()
+                            && z == second.z())) {
+                        continue;
+                    }
                     BlockType type = access.blockAt(x, y, z);
                     if (type == BlockType.AIR) {
                         continue;

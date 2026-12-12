@@ -33,7 +33,7 @@ class StructureSelectionToolTest {
     };
 
     @Test
-    void rightClickUsesAdjacentCellWithoutClickedBlock(@TempDir Path tempDir) throws IOException {
+    void rightClickKeepsCornerCoordinateButExcludesBlock(@TempDir Path tempDir) throws IOException {
         StructureSelectionTool tool = new StructureSelectionTool(true, tempDir);
         tool.toggle();
 
@@ -46,10 +46,11 @@ class StructureSelectionToolTest {
 
         Path file = Files.list(tempDir).findFirst().orElseThrow();
         JsonObject json = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
-        // Первый угол (0,0,0), второй — соседний блок перед гранью: (1,0,1).
+        // Первый угол (0,0,0) входит, второй (1,0,0) задан ПКМ и не записывается.
         assertEquals(2, json.getAsJsonArray("size").get(0).getAsInt());
         assertEquals(1, json.getAsJsonArray("size").get(1).getAsInt());
-        assertEquals(2, json.getAsJsonArray("size").get(2).getAsInt());
+        assertEquals(1, json.getAsJsonArray("size").get(2).getAsInt());
+        assertEquals(1, json.getAsJsonArray("blocks").size());
     }
 
     @Test

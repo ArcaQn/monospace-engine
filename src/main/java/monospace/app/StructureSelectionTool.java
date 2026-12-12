@@ -21,8 +21,8 @@ import java.nio.file.Path;
  *
  * F7 включает и выключает режим. Первый клик задаёт первый угол, второй —
  * противоположный; после второго выделение сохраняется в structures/*.json.
- * ЛКМ берёт сам блок под прицелом, ПКМ — соседнюю клетку со стороны грани,
- * поэтому кликнутый блок в область не попадает.
+ * ЛКМ включает кликнутый блок в структуру, ПКМ оставляет его координату
+ * границей, но не записывает сам блок — в структуре он считается воздухом.
  * Пока инструмент активен, обычное разрушение и установка блоков отключены.
  */
 public final class StructureSelectionTool {
@@ -32,6 +32,8 @@ public final class StructureSelectionTool {
     private boolean active;
     private BlockPos first;
     private BlockPos second;
+    private boolean firstAir;
+    private boolean secondAir;
 
     public StructureSelectionTool(boolean enabled) {
         this(enabled, Path.of("structures"));
@@ -64,14 +66,15 @@ public final class StructureSelectionTool {
             return;
         }
         active = !active;
-        first = null;
-        second = null;
+        clear();
         System.out.println(active ? "Structure selection: ON" : "Structure selection: OFF");
     }
 
     public void clear() {
         first = null;
         second = null;
+        firstAir = false;
+        secondAir = false;
     }
 
     // Область для контура. После первого клика показываем один блок,
@@ -88,7 +91,7 @@ public final class StructureSelectionTool {
      * инструментом и не должен передаваться в BlockInteraction.
      */
     public boolean onClick(Camera camera, BlockAccess access, float reach,
-                           boolean outsideClickedBlock) {
+                           boolean cornerAir) {
         if (!active) {
             return false;
         }
@@ -100,19 +103,22 @@ public final class StructureSelectionTool {
             return true;
         }
 
-        BlockPos pos = outsideClickedBlock
-                ? new BlockPos(hit.neighbourX(), hit.neighbourY(), hit.neighbourZ())
-                : new BlockPos(hit.x(), hit.y(), hit.z());
+        BlockPos pos = new BlockPos(hit.x(), hit.y(), hit.z());
         if (first == null || second != null) {
             // Новое выделение.
             first = pos;
             second = null;
+            firstAir = cornerAir;
+            secondAir = false;
             System.out.println("Structure selection: first corner "
-                    + pos.x() + " " + pos.y() + " " + pos.z());
+                    + pos.x() + " " + pos.y() + " " + pos.z()
+                    + (cornerAir ? " (air)" : ""));
         } else {
             second = pos;
+            secondAir = cornerAir;
             System.out.println("Structure selection: second corner "
-                    + pos.x() + " " + pos.y() + " " + pos.z());
+                    + pos.x() + " " + pos.y() + " " + pos.z()
+                    + (cornerAir ? " (air)" : ""));
             save(access);
         }
         return true;
@@ -125,7 +131,8 @@ public final class StructureSelectionTool {
 
         SelectionBox box = SelectionBox.of(first, second);
         String baseName = "selection_" + first.x() + "_" + first.y() + "_" + first.z();
-        JsonObject json = StructureJson.toJson(access, first, second, baseName);
+        JsonObject json = StructureJson.toJson(access, first, second, baseName,
+                firstAir, secondAir);
 
         try {
             Files.createDirectories(outputDirectory);
