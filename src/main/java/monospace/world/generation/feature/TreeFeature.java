@@ -48,7 +48,8 @@ public final class TreeFeature implements WorldStructure {
                     continue;
                 }
                 int localSurface = surface - minY;
-                if (chunk.get(localX, localSurface, localZ) != BlockType.GRASS) {
+                BlockType ground = chunk.get(localX, localSurface, localZ);
+                if (ground != BlockType.GRASS && ground != BlockType.SNOW) {
                     continue;
                 }
 

@@ -226,7 +226,7 @@ public final class PlayerController {
         for (int x = (int) Math.floor(minX); x <= (int) Math.floor(maxX); x++) {
             for (int y = (int) Math.floor(minY); y <= (int) Math.floor(maxY); y++) {
                 for (int z = (int) Math.floor(minZ); z <= (int) Math.floor(maxZ); z++) {
-                    if (world.blockAt(x, y, z).solid()) {
+                    if (world.blockAt(x, y, z).blocking()) {
                         return false;
                     }
                 }

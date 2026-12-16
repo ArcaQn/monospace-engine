@@ -76,7 +76,7 @@ src/main/java/monospace/
         ├── WorldGenerator.java  интерфейс генератора чанка
         ├── WorldGenerators.java реестр фабрик генераторов
         ├── PerlinNoise.java     воспроизводимый шум по seed
-        ├── TerrainGenerator.java природный рельеф и биомы
+        ├── TerrainGenerator.java Beta-подобный рельеф, биомы, вода и снег
         ├── LiminalGenerator.java лиминальная плита, столбы и парящие плиты
         ├── HallsGenerator.java  бесконечные залы
         ├── VoidGenerator.java   парящие острова в пустоте
@@ -93,7 +93,7 @@ src/main/resources/
 ├── worlds/index.json            каталог миров и стартовый мир
 ├── worlds/<id>.json             описания миров, порталов и объектов
 ├── shaders/                     GLSL: lit, shadow, ascii, selection, fullscreen, palette.glsl
-└── textures/blocks/             текстуры блоков, включая порталы и Dream
+└── textures/blocks/             текстуры блоков, включая воду, снег, порталы и Dream
 ```
 
 Тесты повторяют структуру пакетов:
@@ -107,7 +107,8 @@ src/test/java/monospace/
 ├── world/block/BlockTypeTest.java реестр блоков, параметры, состав рельефа
 ├── world/chunk/ChunkManagerTest.java подгрузка, границы, правки блоков, луч
 ├── world/WorldSystemTest.java   каталог миров, связи порталов, блок портала
-└── world/StructureJsonTest.java  размеры, оси, локальные координаты и палитра
+├── world/StructureJsonTest.java  размеры, оси, локальные координаты и палитра
+└── world/generation/TerrainGeneratorTest.java шум, вода, биомы, швы
 ```
 
 ## Порядок кадра

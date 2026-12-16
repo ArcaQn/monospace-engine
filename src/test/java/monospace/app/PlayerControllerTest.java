@@ -2,8 +2,9 @@ package monospace.app;
 
 import monospace.camera.Camera;
 import monospace.world.block.BlockType;
+import monospace.world.chunk.Chunk;
 import monospace.world.chunk.ChunkManager;
-import monospace.world.generation.TerrainGenerator;
+import monospace.world.generation.WorldGenerator;
 
 import org.junit.jupiter.api.Test;
 
@@ -24,11 +25,38 @@ class PlayerControllerTest {
     private static final float STEP = 1.0f / 60.0f;
     private static final float EYE_HEIGHT = 1.62f;
 
+    // Плоский тестовый мир: проверяется физика игрока, а не генерация.
+    private static final WorldGenerator TEST_WORLD = new WorldGenerator() {
+        @Override
+        public void generate(Chunk chunk) {
+            for (int x = 0; x < chunk.sizeXZ(); x++) {
+                for (int z = 0; z < chunk.sizeXZ(); z++) {
+                    chunk.set(x, -chunk.worldMinY(), z, BlockType.STONE);
+                }
+            }
+        }
+
+        @Override
+        public BlockType blockAt(int x, int y, int z) {
+            return y <= 0 ? BlockType.STONE : BlockType.AIR;
+        }
+
+        @Override
+        public int surfaceHeight(int x, int z) {
+            return 0;
+        }
+    };
+
     private static ChunkManager world() {
-        TerrainGenerator generator = new TerrainGenerator(1337L, 2.5f, 0.06f, -4.0f);
-        ChunkManager manager = new ChunkManager(generator, SIZE_XZ, SIZE_Y, 1, 1);
+        ChunkManager manager = new ChunkManager(TEST_WORLD, SIZE_XZ, SIZE_Y, 1, 1);
         manager.update(0, 0, 0);
         return manager;
+    }
+
+    private static Camera camera(ChunkManager world) {
+        Camera camera = new Camera(true);
+        camera.setPosition(0.5f, groundTop(world) + EYE_HEIGHT, 0.5f);
+        return camera;
     }
 
     private static float groundTop(ChunkManager world) {
@@ -56,7 +84,7 @@ class PlayerControllerTest {
     void playerFallsAndLandsOnGround() {
         ChunkManager world = world();
         PlayerController player = new PlayerController(world);
-        Camera camera = new Camera(true);
+        Camera camera = camera(world);
 
         // Даём упасть: двух секунд при 60 кадрах достаточно.
         for (int i = 0; i < 120; i++) {
@@ -76,7 +104,7 @@ class PlayerControllerTest {
     void playerDoesNotSinkWithoutGravity() {
         ChunkManager world = world();
         PlayerController player = new PlayerController(world);
-        Camera camera = new Camera(true);
+        Camera camera = camera(world);
         player.toggleGravity();
 
         float startY = camera.position().y;
@@ -89,7 +117,7 @@ class PlayerControllerTest {
     void playerJumpsAndReturnsToGround() {
         ChunkManager world = world();
         PlayerController player = new PlayerController(world);
-        Camera camera = new Camera(true);
+        Camera camera = camera(world);
 
         // Сначала приземляемся.
         for (int i = 0; i < 120; i++) {
@@ -116,7 +144,7 @@ class PlayerControllerTest {
     void collisionsStayActiveWithoutGravity() {
         ChunkManager world = world();
         PlayerController player = new PlayerController(world);
-        Camera camera = new Camera(true);
+        Camera camera = camera(world);
         player.toggleGravity();
 
         // Опускаемся вниз при выключенной гравитации: блоки должны остановить игрока.
@@ -131,7 +159,7 @@ class PlayerControllerTest {
     void blockInsidePlayerIsDetected() {
         ChunkManager world = world();
         PlayerController player = new PlayerController(world);
-        Camera camera = new Camera(true);
+        Camera camera = camera(world);
 
         // Приземляемся, чтобы позиция была предсказуемой.
         for (int i = 0; i < 120; i++) {
@@ -157,7 +185,7 @@ class PlayerControllerTest {
     void cannotJumpInMidair() {
         ChunkManager world = world();
         PlayerController player = new PlayerController(world);
-        Camera camera = new Camera(true);
+        Camera camera = camera(world);
 
         // Приземляемся, чтобы флаг «на земле» был выставлен.
         for (int i = 0; i < 120; i++) {
@@ -182,7 +210,7 @@ class PlayerControllerTest {
     void jumpWorksRightAfterLeavingGround() {
         ChunkManager world = world();
         PlayerController player = new PlayerController(world);
-        Camera camera = new Camera(true);
+        Camera camera = camera(world);
 
         float groundTop = groundTop(world);
         camera.setPosition(0.5f, groundTop + 5.0f, 0.5f);
@@ -205,7 +233,7 @@ class PlayerControllerTest {
     void cannotJumpAfterWalkingOffLedge() {
         ChunkManager world = world();
         PlayerController player = new PlayerController(world);
-        Camera camera = new Camera(true);
+        Camera camera = camera(world);
 
         // Ставим игрока в центр колонки и даём приземлиться: так он опирается
         // ровно на один блок, и его можно убрать.
@@ -239,7 +267,7 @@ class PlayerControllerTest {
     void fastFallDoesNotTunnelThroughGround() {
         ChunkManager world = world();
         PlayerController player = new PlayerController(world);
-        Camera camera = new Camera(true);
+        Camera camera = camera(world);
 
         // Ставим игрока высоко и роняем крупным шагом времени: за один кадр
         // он пролетает много блоков, и раньше это приводило к проваливанию.

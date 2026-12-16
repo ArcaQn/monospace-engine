@@ -62,13 +62,11 @@ public final class WorldGenerators {
         @Override
         public WorldGenerator create(WorldConfig config) {
             JsonObject params = config.generatorParams();
-            return new TerrainGenerator(
-                    config.seed(),
-                    floatParam(params, "amplitude", 4.0f),
-                    floatParam(params, "frequency", 0.06f),
-                    floatParam(params, "surfaceOffsetY", -8.0f),
-                    floatParam(params, "mountainAmplitude", 18.0f),
-                    floatParam(params, "mountainThreshold", 0.25f));
+            return new TerrainGenerator(config.seed(),
+                    intParam(params, "seaLevel", 64),
+                    floatParam(params, "terrainScale", 1.0f),
+                    floatParam(params, "mountainScale", 1.0f),
+                    floatParam(params, "detailScale", 1.0f));
         }
     }
 

@@ -4,11 +4,10 @@
   "seed": 1337,
   "generator": "terrain",
   "generatorParams": {
-    "amplitude": 5.0,
-    "frequency": 0.05,
-    "surfaceOffsetY": -6.0,
-    "mountainAmplitude": 14.0,
-    "mountainThreshold": 0.3
+    "seaLevel": 64,
+    "terrainScale": 1.0,
+    "mountainScale": 1.0,
+    "detailScale": 1.0
   },
   "chunk": {
     "radiusXZ": 3,
@@ -37,44 +36,9 @@
     }
   },
   "features": [
-    { "type": "trees", "density": 0.02, "seed": 17 },
-    { "type": "shrubs", "density": 0.05, "seed": 31 }
+    { "type": "trees", "density": 0.025, "seed": 17 },
+    { "type": "shrubs", "density": 0.06, "seed": 31 }
   ],
-  "structures": [
-    { "template": "selection_-8_-1_-4", "spacing": 48, "chance": 1.0 }
-  ],
-  "portals": [
-    {
-      "id": "to_pale_dream",
-      "x": 8,
-      "z": 8,
-      "targetWorld": "pale_dream",
-      "targetPortal": "back_to_meadow",
-      "targetYaw": 180.0
-    },
-    {
-      "id": "to_endless_halls",
-      "x": -8,
-      "z": 8,
-      "targetWorld": "endless_halls",
-      "targetPortal": "back_to_meadow",
-      "targetYaw": 0.0
-    },
-    {
-      "id": "to_void_garden",
-      "x": 8,
-      "z": -8,
-      "targetWorld": "void_garden",
-      "targetPortal": "back_to_meadow",
-      "targetYaw": 90.0
-    },
-    {
-      "id": "to_still_fields",
-      "x": -8,
-      "z": -8,
-      "targetWorld": "still_fields",
-      "targetPortal": "back_to_meadow",
-      "targetYaw": -90.0
-    }
-  ]
+  "structures": [],
+  "portals": []
 }

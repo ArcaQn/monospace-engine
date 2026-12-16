@@ -5,9 +5,13 @@ package monospace.world.generation;
  * деревья и кустарники. Конкретные блоки поверхности выбирает генератор.
  */
 public enum Biome {
-    PLAINS(0.6f, 0.8f),
+    OCEAN(0.0f, 0.0f),
+    BEACH(0.0f, 0.0f),
+    PLAINS(0.5f, 0.8f),
     FOREST(3.0f, 0.4f),
     DESERT(0.0f, 0.0f),
+    TAIGA(1.5f, 0.2f),
+    SNOWY(0.5f, 0.05f),
     MOUNTAINS(0.15f, 0.05f);
 
     private final float treeDensityMultiplier;

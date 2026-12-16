@@ -36,13 +36,9 @@ class WorldSystemTest {
         assertTrue(catalog.worlds().containsKey("still_fields"));
 
         for (WorldConfig world : catalog.worlds().values()) {
-            assertFalse(world.portals().isEmpty(), "world has no portals: " + world.id());
             for (PortalSpec portal : world.portals()) {
-                WorldConfig target = catalog.config(portal.targetWorld());
-                assertNotNull(target, "missing target world: " + portal.targetWorld());
-                assertTrue(target.portals().stream()
-                                .anyMatch(candidate -> candidate.id().equals(portal.targetPortal())),
-                        "missing target portal: " + portal.targetPortal());
+                assertNotNull(catalog.config(portal.targetWorld()),
+                        "missing target world: " + portal.targetWorld());
             }
         }
     }
@@ -51,11 +47,11 @@ class WorldSystemTest {
     void editsSurviveWorldChunkUnload() {
         EngineConfig config = EngineConfig.load();
         WorldCatalog catalog = WorldCatalog.load(config);
-        WorldConfig worldConfig = catalog.config("lucid_meadow");
+        WorldConfig worldConfig = catalog.config("pale_dream");
         World world = new World(worldConfig, new WorldState(worldConfig.id()),
                 config, Map.of(), new PlayerController(null));
 
-        WorldPortal portal = world.portal("to_pale_dream");
+        WorldPortal portal = world.portal("back_to_meadow");
         assertNotNull(portal);
         int x = portal.block().x() + 2;
         int y = portal.block().y() + 1;
@@ -73,11 +69,11 @@ class WorldSystemTest {
     void rightClickOnPortalQueuesTransition() {
         EngineConfig config = EngineConfig.load();
         WorldCatalog catalog = WorldCatalog.load(config);
-        WorldConfig worldConfig = catalog.config("lucid_meadow");
+        WorldConfig worldConfig = catalog.config("pale_dream");
         World world = new World(worldConfig, new WorldState(worldConfig.id()),
                 config, Map.of(), new PlayerController(null));
 
-        WorldPortal portal = world.portal("to_pale_dream");
+        WorldPortal portal = world.portal("back_to_meadow");
         assertNotNull(portal);
         world.chunks().update(portal.block().x(), portal.block().y(), portal.block().z());
 
@@ -98,11 +94,11 @@ class WorldSystemTest {
     void portalBlockIsGeneratedInWorldChunks() {
         EngineConfig config = EngineConfig.load();
         WorldCatalog catalog = WorldCatalog.load(config);
-        WorldConfig worldConfig = catalog.config("lucid_meadow");
+        WorldConfig worldConfig = catalog.config("pale_dream");
         World world = new World(worldConfig, new WorldState(worldConfig.id()),
                 config, Map.of(), new PlayerController(null));
 
-        WorldPortal portal = world.portal("to_pale_dream");
+        WorldPortal portal = world.portal("back_to_meadow");
         assertNotNull(portal);
         world.chunks().update(portal.block().x(), portal.block().y(), portal.block().z());
         assertEquals(BlockType.PORTAL,

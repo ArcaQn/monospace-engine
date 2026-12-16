@@ -29,7 +29,7 @@ class ChunkManagerTest {
     private static final int SIZE_Y = 256;
 
     private static ChunkManager manager(long seed, int radiusXZ, int radiusY, List<WorldStructure> structures) {
-        TerrainGenerator generator = new TerrainGenerator(seed, 4.0f, 0.06f, -3.5f);
+        TerrainGenerator generator = new TerrainGenerator(seed);
         return new ChunkManager(generator, structures, SIZE_XZ, SIZE_Y, radiusXZ, radiusY);
     }
 
@@ -108,9 +108,9 @@ class ChunkManagerTest {
 
     @Test
     void generatorIsDeterministic() {
-        TerrainGenerator first = new TerrainGenerator(42L, 4.0f, 0.06f, -3.5f);
-        TerrainGenerator second = new TerrainGenerator(42L, 4.0f, 0.06f, -3.5f);
-        TerrainGenerator other = new TerrainGenerator(43L, 4.0f, 0.06f, -3.5f);
+        TerrainGenerator first = new TerrainGenerator(42L);
+        TerrainGenerator second = new TerrainGenerator(42L);
+        TerrainGenerator other = new TerrainGenerator(43L);
 
         boolean differsFromOtherSeed = false;
         for (int x = -30; x <= 30; x++) {
@@ -159,7 +159,7 @@ class ChunkManagerTest {
         manager.takeDirty();
 
         int surface = manager.generator().surfaceHeight(3, 3);
-        assertEquals(BlockType.GRASS, manager.blockAt(3, surface, 3));
+        assertNotEquals(BlockType.AIR, manager.blockAt(3, surface, 3));
 
         assertTrue(manager.setBlock(3, surface, 3, BlockType.AIR));
         assertEquals(BlockType.AIR, manager.blockAt(3, surface, 3));

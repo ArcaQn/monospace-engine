@@ -105,9 +105,25 @@ public final class BlockType {
             .emissive(0.20f, 0.55f, 0.9f, 0.9f)
             .build();
 
+    // Вода рисуется как обычный блок, но не мешает игроку: solid() нужен
+    // мешеру для отсечения внутренних граней, blocking() — физике.
+    public static final BlockType WATER = builder("water", 12)
+            .color(0.18f, 0.34f, 0.72f)
+            .texture("textures/blocks/water.png")
+            .lighting(0.25f, 0.35f, 0.55f, 64.0f)
+            .liquid()
+            .build();
+
+    public static final BlockType SNOW = builder("snow", 13)
+            .color(0.88f, 0.91f, 0.96f)
+            .texture("textures/blocks/snow.png")
+            .lighting(0.04f, 0.04f, 0.05f, 2.0f)
+            .build();
+
     private final int id;
     private final String name;
     private final boolean solid;
+    private final boolean liquid;
 
     private final float red;
     private final float green;
@@ -130,6 +146,7 @@ public final class BlockType {
         this.id = builder.id;
         this.name = builder.name;
         this.solid = builder.solid;
+        this.liquid = builder.liquid;
         this.red = builder.red;
         this.green = builder.green;
         this.blue = builder.blue;
@@ -173,6 +190,15 @@ public final class BlockType {
 
     public boolean solid() {
         return solid;
+    }
+
+    public boolean liquid() {
+        return liquid;
+    }
+
+    // Мешает ли блок движению. Вода не мешает, хотя и участвует в мешере.
+    public boolean blocking() {
+        return solid && !liquid;
     }
 
     public float red() {
@@ -243,6 +269,7 @@ public final class BlockType {
         private final int id;
 
         private boolean solid = true;
+        private boolean liquid;
         private float red = 1.0f;
         private float green = 1.0f;
         private float blue = 1.0f;
@@ -266,6 +293,11 @@ public final class BlockType {
 
         Builder notSolid() {
             solid = false;
+            return this;
+        }
+
+        Builder liquid() {
+            liquid = true;
             return this;
         }
 

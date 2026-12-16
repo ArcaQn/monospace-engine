@@ -54,7 +54,7 @@ public final class BlockRaycaster {
         float distance = 0.0f;
 
         for (int step = 0; step < MAX_STEPS && distance <= maxDistance; step++) {
-            if (access.blockAt(x, y, z).solid()) {
+            if (access.blockAt(x, y, z).blocking()) {
                 return new BlockHit(x, y, z, normalX, normalY, normalZ);
             }
 
