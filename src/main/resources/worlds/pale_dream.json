@@ -1,0 +1,42 @@
+{
+  "id": "pale_dream",
+  "name": "Pale Dream",
+  "seed": 22021,
+  "generator": "liminal",
+  "generatorParams": {
+    "floorY": 40,
+    "floorThickness": 3,
+    "pillarSpacing": 24,
+    "pillarHeight": 8,
+    "slabSpacing": 32
+  },
+  "chunk": { "radiusXZ": 3, "radiusY": 1 },
+  "spawn": { "x": 2, "z": 0, "yaw": 0.0, "pitch": 0.0 },
+  "environment": {
+    "skyColor": [0.03, 0.02, 0.06],
+    "fog": {
+      "enabled": true,
+      "color": [0.12, 0.08, 0.20],
+      "start": 20.0,
+      "end": 52.0,
+      "vertical": 24.0
+    },
+    "ambient": [0.08, 0.06, 0.12],
+    "sun": {
+      "direction": [-0.3, -1.0, -0.2],
+      "color": [0.45, 0.35, 0.7],
+      "intensity": 0.55
+    }
+  },
+  "features": [],
+  "portals": [
+    {
+      "id": "back_to_meadow",
+      "x": 4,
+      "z": 4,
+      "targetWorld": "lucid_meadow",
+      "targetPortal": "to_pale_dream",
+      "restoreLastPosition": true
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "id": "void_garden",
+  "name": "Void Garden",
+  "seed": 77077,
+  "generator": "void",
+  "generatorParams": {
+    "platformY": 40,
+    "spacing": 32,
+    "radius": 4
+  },
+  "chunk": { "radiusXZ": 3, "radiusY": 1 },
+  "spawn": { "x": 2, "z": 0, "yaw": 0.0, "pitch": 0.0 },
+  "environment": {
+    "skyColor": [0.01, 0.01, 0.03],
+    "fog": {
+      "enabled": true,
+      "color": [0.03, 0.05, 0.12],
+      "start": 24.0,
+      "end": 70.0,
+      "vertical": 32.0
+    },
+    "ambient": [0.05, 0.06, 0.12],
+    "sun": {
+      "direction": [-0.5, -0.7, -0.4],
+      "color": [0.4, 0.5, 0.9],
+      "intensity": 0.7
+    }
+  },
+  "features": [],
+  "portals": [
+    {
+      "id": "back_to_meadow",
+      "x": 0,
+      "z": 0,
+      "targetWorld": "lucid_meadow",
+      "targetPortal": "to_void_garden",
+      "restoreLastPosition": true
+    }
+  ]
+}
