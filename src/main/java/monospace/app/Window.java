@@ -511,9 +511,12 @@ public class Window {
                         + " z=" + format(camera.position().z),
                 "mode: " + camera.mode(),
                 "chunks: loaded=" + worldChunks.manager().loadedCount()
-                        + " radius=" + config.chunkLoadRadiusXZ + "/" + config.chunkLoadRadiusY,
-                "section: " + config.chunkSizeXZ + "x" + config.chunkSectionHeight
-                        + "x" + config.chunkSizeXZ,
+                        + "/" + targetChunkCount()
+                        + " radius=" + worlds.active().config().chunk().radiusXZ()
+                        + "/" + worlds.active().config().chunk().radiusY(),
+                "section: " + worlds.active().config().chunk().sizeXZ()
+                        + "x" + worlds.active().config().chunk().sizeY()
+                        + "x" + worlds.active().config().chunk().sizeXZ(),
                 "render: ascii=" + renderer.asciiMode()
                         + " palette=" + renderer.paletteIndex()
                         + " cell=" + renderer.cellSize()
@@ -525,6 +528,13 @@ public class Window {
                 "structure select: " + (structureSelection.enabled()
                         ? (structureSelection.active() ? "on" : "off")
                         : "disabled"));
+    }
+
+    private int targetChunkCount() {
+        var chunk = worlds.active().config().chunk();
+        int xz = chunk.radiusXZ() * 2 + 1;
+        int y = chunk.radiusY() * 2 + 1;
+        return xz * xz * y;
     }
 
     private static String format(float value) {

@@ -154,6 +154,15 @@ public final class World {
             return;
         }
 
+        ChunkSettings chunk = config.chunk();
+        int targetChunks = (chunk.radiusXZ() * 2 + 1)
+                * (chunk.radiusXZ() * 2 + 1)
+                * (chunk.radiusY() * 2 + 1);
+        System.out.println("World " + config.id() + ": chunk "
+                + chunk.sizeXZ() + "x" + chunk.sizeY() + "x" + chunk.sizeXZ()
+                + ", radius " + chunk.radiusXZ() + "/" + chunk.radiusY()
+                + " (" + targetChunks + " chunks)");
+
         scene = new Scene();
         WorldEnvironment env = environment();
         scene.setAmbient(env.lighting().ambientR(), env.lighting().ambientG(),
@@ -164,7 +173,6 @@ public final class World {
                 env.lighting().sunB());
         scene.sun().intensity = env.lighting().sunIntensity();
 
-        ChunkSettings chunk = config.chunk();
         worldChunks = new WorldChunks(chunks, scene, materials,
                 chunk.fadeIn(), chunk.fadeFrom());
         interaction = new BlockInteraction(chunks, scene, engineConfig, player,
