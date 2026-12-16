@@ -80,8 +80,10 @@ public final class World {
         features.add(new PortalFeature(new ArrayList<>(portals.values())));
 
         ChunkSettings chunk = config.chunk();
+        // Не генерируем весь радиус за один кадр: иначе переход или первый
+        // кадр нового мира надолго замораживает игру.
         this.chunks = new ChunkManager(generator, features,
-                chunk.sizeXZ(), chunk.sizeY(), chunk.radiusXZ(), chunk.radiusY());
+                chunk.sizeXZ(), chunk.sizeY(), chunk.radiusXZ(), chunk.radiusY(), 1);
     }
 
     public WorldConfig config() {

@@ -374,7 +374,9 @@ public class Window {
 
     private void loop() {
         double previousTime = glfwGetTime();
-        double fpsTimer = 0.0;
+        // FPS считаем по реальному времени, а не по deltaTime: deltaTime
+        // ограничен сверху и при просадках занижает знаменатель.
+        double fpsWindowStart = glfwGetTime();
         int fpsFrames = 0;
 
         while (!glfwWindowShouldClose(window)) {
@@ -394,11 +396,12 @@ public class Window {
             glfwPollEvents();
 
             fpsFrames++;
-            fpsTimer += deltaTime;
-            if (fpsTimer >= 0.5) {
-                updateWindowTitle(fpsFrames, fpsTimer);
+            double fpsNow = glfwGetTime();
+            double fpsElapsed = fpsNow - fpsWindowStart;
+            if (fpsElapsed >= 0.5) {
+                updateWindowTitle(fpsFrames, fpsElapsed);
                 fpsFrames = 0;
-                fpsTimer = 0.0;
+                fpsWindowStart = fpsNow;
             }
 
             // Автозавершение только в режиме проверки (debug.smokeTest).
@@ -479,8 +482,8 @@ public class Window {
         }
     }
 
-    private void updateWindowTitle(int fpsFrames, double fpsTimer) {
-        lastFps = (int) Math.round(fpsFrames / fpsTimer);
+    private void updateWindowTitle(int fpsFrames, double elapsedSeconds) {
+        lastFps = (int) Math.round(fpsFrames / Math.max(elapsedSeconds, 1.0e-6));
         glfwSetWindowTitle(window, config.title + " | FPS: " + lastFps);
     }
 

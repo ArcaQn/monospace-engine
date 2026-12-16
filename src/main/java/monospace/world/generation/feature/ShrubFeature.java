@@ -25,24 +25,22 @@ public final class ShrubFeature implements WorldStructure {
     @Override
     public void generate(Chunk chunk, BlockAccess access) {
         int size = chunk.sizeXZ();
-        int minY = chunk.worldMinY();
-        int maxY = minY + chunk.sizeY() - 1;
 
         for (int localX = 1; localX < size - 1; localX++) {
             for (int localZ = 1; localZ < size - 1; localZ++) {
-                int x = chunk.worldMinX() + localX;
-                int z = chunk.worldMinZ() + localZ;
-                int surface = generator.surfaceHeight(x, z);
-                if (surface < minY || surface >= maxY) {
+                int localSurface = topSolidLocal(chunk, localX, localZ);
+                if (localSurface < 0) {
                     continue;
                 }
-                int localSurface = surface - minY;
                 BlockType ground = chunk.get(localX, localSurface, localZ);
                 if (ground != BlockType.GRASS && ground != BlockType.SNOW) {
                     continue;
                 }
+                int x = chunk.worldMinX() + localX;
+                int z = chunk.worldMinZ() + localZ;
+                int surface = chunk.worldMinY() + localSurface;
                 float multiplier = generator instanceof BiomeProvider provider
-                        ? provider.biomeAt(x, z).shrubDensityMultiplier() : 1.0f;
+                        ? provider.biomeAt(x, z, surface).shrubDensityMultiplier() : 1.0f;
                 if ((hash(x, z) & 0xFFFF) / 65535.0f >= density * multiplier) {
                     continue;
                 }
@@ -55,6 +53,17 @@ public final class ShrubFeature implements WorldStructure {
                 }
             }
         }
+    }
+
+    private int topSolidLocal(Chunk chunk, int localX, int localZ) {
+        int from = Math.min(chunk.maxSolidY(), chunk.sizeY() - 1);
+        int to = Math.max(0, chunk.minSolidY());
+        for (int y = from; y >= to; y--) {
+            if (chunk.get(localX, y, localZ) != BlockType.AIR) {
+                return y;
+            }
+        }
+        return -1;
     }
 
     private int hash(int x, int z) {

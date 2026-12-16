@@ -38,7 +38,7 @@ src/main/java/monospace/
 │   ├── SelectionOutline.java    контур выделенной области
 │   └── GlyphAtlas.java          атлас символов для ASCII-режима
 ├── scene/
-│   ├── Scene.java               объекты, источники света, ambient
+│   ├── Scene.java               объекты, источники света, ambient, версия сцены
 │   ├── GameObject.java          объект: трансформация + сетка + материал
 │   ├── Transform.java           положение, поворот, масштаб, мировые матрицы
 │   ├── Light.java               точечный источник света
@@ -70,7 +70,7 @@ src/main/java/monospace/
     ├── chunk/                   хранение и геометрия участков мира
     │   ├── ChunkPos.java        трёхмерный индекс чанка
     │   ├── Chunk.java           блоки одного участка, границы непустых слоёв
-    │   ├── ChunkManager.java    загрузка, выгрузка, изменения блоков
+    │   ├── ChunkManager.java    загрузка порциями, выгрузка, изменения блоков
     │   └── ChunkMesher.java     видимые грани чанка → данные сетки
     └── generation/              процедурные генераторы и структуры
         ├── WorldGenerator.java  интерфейс генератора чанка
@@ -105,7 +105,7 @@ src/test/java/monospace/
 ├── app/StructureSelectionToolTest.java два клика и сохранение JSON
 ├── camera/CameraTest.java       угол обзора и перспективная матрица
 ├── world/block/BlockTypeTest.java реестр блоков, параметры, состав рельефа
-├── world/chunk/ChunkManagerTest.java подгрузка, границы, правки блоков, луч
+├── world/chunk/ChunkManagerTest.java подгрузка порциями, границы, правки, луч
 ├── world/WorldSystemTest.java   каталог миров, связи порталов, блок портала
 ├── world/StructureJsonTest.java  размеры, оси, локальные координаты и палитра
 └── world/generation/TerrainGeneratorTest.java шум, вода, биомы, швы

@@ -61,6 +61,8 @@ public class Renderer {
     private final DebugText debugText = new DebugText();
     private Shader debugShader;
     private boolean debugVisible;
+    // Версия сцены, для которой уже построена карта теней.
+    private long shadowVersion = Long.MIN_VALUE;
 
     public Renderer(EngineConfig config, int width, int height) throws IOException {
         this.config = config;
@@ -153,9 +155,15 @@ public class Renderer {
         // Теневой проход рисует в 2048x2048, поэтому вьюпорт после него надо вернуть.
         // Тени всегда включены согласно конфигу (render.shadows).
         if (config.shadows) {
-            shadowMap.update(scene.sun(), renderList);
-            shadowMap.render(shadowShader, renderList);
-            GL11.glViewport(0, 0, width, height);
+            // Карта теней зависит только от сцены и направления света.
+            // Камера на неё не влияет, поэтому перерисовываем её лишь при
+            // изменении набора объектов (загрузка/выгрузка чанков, эффекты).
+            if (scene.version() != shadowVersion) {
+                shadowMap.update(scene.sun(), renderList);
+                shadowMap.render(shadowShader, renderList);
+                GL11.glViewport(0, 0, width, height);
+                shadowVersion = scene.version();
+            }
         }
 
         if (asciiMode) {

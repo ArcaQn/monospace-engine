@@ -13,15 +13,27 @@ public class Scene {
     private final List<GameObject> rootObjects = new ArrayList<>();
     private final List<Light> lights = new ArrayList<>();
     private final Vector3f ambient = new Vector3f(0.15f, 0.15f, 0.18f);
+    // Версия меняется при добавлении/удалении объектов. Рендерер использует
+    // её, чтобы не перестраивать карту теней каждый кадр.
+    private long version;
     // Направленный свет («солнце») — источник теней. Всегда есть в сцене.
     private final DirectionalLight sun = new DirectionalLight();
 
     public void add(GameObject object) {
         rootObjects.add(object);
+        version++;
     }
 
     public boolean remove(GameObject object) {
-        return rootObjects.remove(object);
+        boolean removed = rootObjects.remove(object);
+        if (removed) {
+            version++;
+        }
+        return removed;
+    }
+
+    public long version() {
+        return version;
     }
 
     public List<GameObject> rootObjects() {
@@ -39,6 +51,7 @@ public class Scene {
 
     public void add(Light light) {
         lights.add(light);
+        version++;
     }
 
     public Vector3f ambient() {

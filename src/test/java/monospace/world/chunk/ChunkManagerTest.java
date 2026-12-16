@@ -153,6 +153,20 @@ class ChunkManagerTest {
     }
 
     @Test
+    void loadBudgetSpreadsGenerationAcrossUpdates() {
+        ChunkManager manager = new ChunkManager(new TerrainGenerator(1337L), List.of(),
+                SIZE_XZ, SIZE_Y, 1, 1, 1);
+
+        manager.update(0, 0, 0);
+        assertEquals(1, manager.loadedCount());
+
+        for (int i = 0; i < 26; i++) {
+            manager.update(0, 0, 0);
+        }
+        assertEquals(27, manager.loadedCount());
+    }
+
+    @Test
     void setBlockChangesWorldAndMarksChunkDirty() {
         ChunkManager manager = manager(1337L, 1, 1, List.of());
         manager.update(0, 0, 0);

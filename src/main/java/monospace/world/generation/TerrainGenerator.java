@@ -118,7 +118,8 @@ public final class TerrainGenerator implements WorldGenerator, BiomeProvider {
         return biomeAt(x, z, surfaceHeight(x, z));
     }
 
-    private Biome biomeAt(int x, int z, int ground) {
+    @Override
+    public Biome biomeAt(int x, int z, int ground) {
         float mountain = fbm(mountains, x * MOUNTAIN_FREQUENCY, z * MOUNTAIN_FREQUENCY,
                 3, 2.0f, 0.5f);
         float temp = fbm(temperature, x * CLIMATE_FREQUENCY, z * CLIMATE_FREQUENCY,
@@ -156,13 +157,26 @@ public final class TerrainGenerator implements WorldGenerator, BiomeProvider {
         int minY = chunk.worldMinY();
         int maxY = chunk.worldMinY() + chunk.sizeY() - 1;
 
+        // Считаем высоты один раз на чанк вместе с каймой: так slope не
+        // вызывает surfaceHeight ещё два раза для каждой колонки.
+        int side = sizeXZ + 2;
+        int[] heights = new int[side * side];
+        for (int localX = -1; localX <= sizeXZ; localX++) {
+            for (int localZ = -1; localZ <= sizeXZ; localZ++) {
+                heights[(localX + 1) * side + (localZ + 1)] = surfaceHeight(
+                        chunk.worldMinX() + localX, chunk.worldMinZ() + localZ);
+            }
+        }
+
         for (int localX = 0; localX < sizeXZ; localX++) {
             for (int localZ = 0; localZ < sizeXZ; localZ++) {
                 int worldX = chunk.worldMinX() + localX;
                 int worldZ = chunk.worldMinZ() + localZ;
-                int surface = surfaceHeight(worldX, worldZ);
+                int surface = heights[(localX + 1) * side + (localZ + 1)];
+                int slope = Math.max(
+                        Math.abs(heights[(localX + 2) * side + (localZ + 1)] - surface),
+                        Math.abs(heights[(localX + 1) * side + (localZ + 2)] - surface));
                 Biome biome = biomeAt(worldX, worldZ, surface);
-                int slope = slopeAt(worldX, worldZ, surface);
 
                 // Воду заполняем до уровня моря, даже если поверхность ниже.
                 int columnTop = Math.max(surface, seaLevel);

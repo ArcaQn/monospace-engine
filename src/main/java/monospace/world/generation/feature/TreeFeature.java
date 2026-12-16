@@ -35,25 +35,22 @@ public final class TreeFeature implements WorldStructure {
             return;
         }
         int size = chunk.sizeXZ();
-        int minY = chunk.worldMinY();
-        int maxY = minY + chunk.sizeY() - 1;
 
         for (int localX = MARGIN; localX < size - MARGIN; localX++) {
             for (int localZ = MARGIN; localZ < size - MARGIN; localZ++) {
-                int x = chunk.worldMinX() + localX;
-                int z = chunk.worldMinZ() + localZ;
-
-                int surface = generator.surfaceHeight(x, z);
-                if (surface < minY || surface >= maxY) {
+                int localSurface = topSolidLocal(chunk, localX, localZ);
+                if (localSurface < 0) {
                     continue;
                 }
-                int localSurface = surface - minY;
                 BlockType ground = chunk.get(localX, localSurface, localZ);
                 if (ground != BlockType.GRASS && ground != BlockType.SNOW) {
                     continue;
                 }
 
-                float probability = density * biomeMultiplier(x, z);
+                int x = chunk.worldMinX() + localX;
+                int z = chunk.worldMinZ() + localZ;
+                int surface = chunk.worldMinY() + localSurface;
+                float probability = density * biomeMultiplier(x, z, surface);
                 if (probability <= 0.0f) {
                     continue;
                 }
@@ -63,7 +60,7 @@ public final class TreeFeature implements WorldStructure {
                 }
 
                 int height = 4 + (hash >>> 16) % 3;
-                if (surface + height + 2 > maxY) {
+                if (localSurface + height + 2 >= chunk.sizeY()) {
                     continue;
                 }
                 placeTree(chunk, localX, localSurface, localZ, height);
@@ -71,9 +68,22 @@ public final class TreeFeature implements WorldStructure {
         }
     }
 
-    private float biomeMultiplier(int x, int z) {
+    // Верхний непустой блок колонки. Воду и листву предыдущих деревьев
+    // не считаем землёй — они отсеиваются проверкой ground ниже.
+    private int topSolidLocal(Chunk chunk, int localX, int localZ) {
+        int from = Math.min(chunk.maxSolidY(), chunk.sizeY() - 1);
+        int to = Math.max(0, chunk.minSolidY());
+        for (int y = from; y >= to; y--) {
+            if (chunk.get(localX, y, localZ) != BlockType.AIR) {
+                return y;
+            }
+        }
+        return -1;
+    }
+
+    private float biomeMultiplier(int x, int z, int ground) {
         if (generator instanceof BiomeProvider provider) {
-            Biome biome = provider.biomeAt(x, z);
+            Biome biome = provider.biomeAt(x, z, ground);
             return biome.treeDensityMultiplier();
         }
         return 1.0f;

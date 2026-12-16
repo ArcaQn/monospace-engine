@@ -8,6 +8,7 @@ import monospace.world.block.BlockType;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -32,6 +33,7 @@ public final class ChunkManager implements BlockAccess {
     private final int sizeY;
     private final int radiusXZ;
     private final int radiusY;
+    private final int loadBudget;
     private final WorldGenerator generator;
     private final List<WorldStructure> features;
 
@@ -41,6 +43,8 @@ public final class ChunkManager implements BlockAccess {
     private final Deque<Chunk> unloaded = new ArrayDeque<>();
     // Чанки, у которых изменились блоки и которым нужно пересобрать геометрию.
     private final Set<ChunkPos> dirty = new LinkedHashSet<>();
+    // Очередь недостающих чанков: генерируем не весь радиус за кадр.
+    private final Deque<ChunkPos> loadQueue = new ArrayDeque<>();
     // Изменения игрока по чанкам: переживают выгрузку. Ключ — позиция блока.
     // Хранятся только изменённые блоки, а не весь чанк.
     private final Map<ChunkPos, Map<BlockPos, BlockType>> edits = new HashMap<>();
@@ -48,17 +52,23 @@ public final class ChunkManager implements BlockAccess {
     private ChunkPos center;
 
     public ChunkManager(WorldGenerator generator, int sizeXZ, int sizeY, int radiusXZ, int radiusY) {
-        this(generator, List.of(), sizeXZ, sizeY, radiusXZ, radiusY);
+        this(generator, List.of(), sizeXZ, sizeY, radiusXZ, radiusY, Integer.MAX_VALUE);
     }
 
     public ChunkManager(WorldGenerator generator, List<WorldStructure> features,
                         int sizeXZ, int sizeY, int radiusXZ, int radiusY) {
+        this(generator, features, sizeXZ, sizeY, radiusXZ, radiusY, Integer.MAX_VALUE);
+    }
+
+    public ChunkManager(WorldGenerator generator, List<WorldStructure> features,
+                        int sizeXZ, int sizeY, int radiusXZ, int radiusY, int loadBudget) {
         this.generator = generator;
         this.features = List.copyOf(features);
         this.sizeXZ = sizeXZ;
         this.sizeY = sizeY;
         this.radiusXZ = radiusXZ;
         this.radiusY = radiusY;
+        this.loadBudget = Math.max(1, loadBudget);
     }
 
     public int sizeXZ() {
@@ -84,39 +94,72 @@ public final class ChunkManager implements BlockAccess {
                 (int) Math.floor(cameraZ),
                 sizeXZ, sizeY);
 
-        if (newCenter.equals(center)) {
-            return;
+        if (!newCenter.equals(center)) {
+            center = newCenter;
+            rebuildLoadQueue(newCenter);
+            unloadFar(newCenter);
         }
-        center = newCenter;
 
-        loadAround(newCenter);
-        unloadFar(newCenter);
+        // Даже если камера стоит на месте, очередь продолжает загружаться
+        // порциями: это не даёт одному кадру сгенерировать весь радиус.
+        processLoadQueue();
     }
 
-    private void loadAround(ChunkPos newCenter) {
+    private void rebuildLoadQueue(ChunkPos newCenter) {
+        loadQueue.clear();
+        List<ChunkPos> pending = new ArrayList<>();
         for (int dx = -radiusXZ; dx <= radiusXZ; dx++) {
             for (int dy = -radiusY; dy <= radiusY; dy++) {
                 for (int dz = -radiusXZ; dz <= radiusXZ; dz++) {
-                    ChunkPos pos = new ChunkPos(newCenter.x() + dx, newCenter.y() + dy, newCenter.z() + dz);
-                    // Уже загруженный чанк не генерируется повторно.
-                    if (chunks.containsKey(pos)) {
-                        continue;
+                    ChunkPos pos = new ChunkPos(newCenter.x() + dx,
+                            newCenter.y() + dy, newCenter.z() + dz);
+                    if (!chunks.containsKey(pos)) {
+                        pending.add(pos);
                     }
-                    Chunk chunk = new Chunk(pos, sizeXZ, sizeY);
-                    generator.generate(chunk);
-                    // Объекты и структуры применяются после рельефа и до правок
-                    // игрока: игрок всегда может перекрыть сгенерированное.
-                    for (WorldStructure feature : features) {
-                        feature.generate(chunk, this);
-                    }
-                    // Возвращаем изменения игрока: иначе постройки исчезали бы
-                    // после выгрузки и повторной загрузки чанка.
-                    applyEdits(chunk);
-                    chunks.put(pos, chunk);
-                    loaded.add(chunk);
                 }
             }
         }
+        pending.sort(Comparator.comparingInt(pos -> distanceSquared(pos, newCenter)));
+        loadQueue.addAll(pending);
+    }
+
+    private void processLoadQueue() {
+        int processed = 0;
+        while (!loadQueue.isEmpty() && processed < loadBudget) {
+            ChunkPos pos = loadQueue.poll();
+            if (chunks.containsKey(pos)) {
+                continue;
+            }
+            if (center != null && (Math.abs(pos.x() - center.x()) > radiusXZ
+                    || Math.abs(pos.y() - center.y()) > radiusY
+                    || Math.abs(pos.z() - center.z()) > radiusXZ)) {
+                continue;
+            }
+            generateChunk(pos);
+            processed++;
+        }
+    }
+
+    private void generateChunk(ChunkPos pos) {
+        Chunk chunk = new Chunk(pos, sizeXZ, sizeY);
+        generator.generate(chunk);
+        // Объекты и структуры применяются после рельефа и до правок
+        // игрока: игрок всегда может перекрыть сгенерированное.
+        for (WorldStructure feature : features) {
+            feature.generate(chunk, this);
+        }
+        // Возвращаем изменения игрока: иначе постройки исчезали бы
+        // после выгрузки и повторной загрузки чанка.
+        applyEdits(chunk);
+        chunks.put(pos, chunk);
+        loaded.add(chunk);
+    }
+
+    private static int distanceSquared(ChunkPos a, ChunkPos b) {
+        int dx = a.x() - b.x();
+        int dy = a.y() - b.y();
+        int dz = a.z() - b.z();
+        return dx * dx + dy * dy + dz * dz;
     }
 
     private void unloadFar(ChunkPos newCenter) {
@@ -171,6 +214,7 @@ public final class ChunkManager implements BlockAccess {
         loaded.clear();
         unloaded.clear();
         dirty.clear();
+        loadQueue.clear();
         center = null;
     }
 

@@ -7,4 +7,10 @@ package monospace.world.generation;
 public interface BiomeProvider {
 
     Biome biomeAt(int x, int z);
+
+    // Перегрузка для случаев, когда высота поверхности уже известна:
+    // позволяет не пересчитывать шум повторно.
+    default Biome biomeAt(int x, int z, int ground) {
+        return biomeAt(x, z);
+    }
 }
